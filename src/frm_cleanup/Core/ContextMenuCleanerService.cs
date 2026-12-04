@@ -23,16 +23,26 @@ public static class ContextMenuCleanerService
 {
     public static string BackupDirectory => RegistryCleanerService.BackupDirectory;
 
-    private static readonly (string SubPath, string Scope, bool IsHandler)[] ScanTargets =
+    private static readonly (string SubPath, string ScopeKey, bool IsHandler)[] ScanTargets =
     {
-        (@"*\shell", "Tệp tin", true),
-        (@"*\shellex\ContextMenuHandlers", "Tệp tin", false),
-        (@"Directory\shell", "Thư mục", true),
-        (@"Directory\shellex\ContextMenuHandlers", "Thư mục", false),
-        (@"Directory\Background\shell", "Nền thư mục (Desktop)", true),
-        (@"Directory\Background\shellex\ContextMenuHandlers", "Nền thư mục (Desktop)", false),
-        (@"Drive\shellex\ContextMenuHandlers", "Ổ đĩa", false),
-        (@"AllFilesystemObjects\shellex\ContextMenuHandlers", "Mọi đối tượng", false),
+        (@"*\shell", "file", true),
+        (@"*\shellex\ContextMenuHandlers", "file", false),
+        (@"Directory\shell", "folder", true),
+        (@"Directory\shellex\ContextMenuHandlers", "folder", false),
+        (@"Directory\Background\shell", "desktop", true),
+        (@"Directory\Background\shellex\ContextMenuHandlers", "desktop", false),
+        (@"Drive\shellex\ContextMenuHandlers", "drive", false),
+        (@"AllFilesystemObjects\shellex\ContextMenuHandlers", "allobjects", false),
+    };
+
+    private static string ScopeDisplay(string key) => key switch
+    {
+        "file" => Strings.T("Tệp tin", "File"),
+        "folder" => Strings.T("Thư mục", "Folder"),
+        "desktop" => Strings.T("Nền thư mục (Desktop)", "Folder background (Desktop)"),
+        "drive" => Strings.T("Ổ đĩa", "Drive"),
+        "allobjects" => Strings.T("Mọi đối tượng", "All objects"),
+        _ => key
     };
 
     // Các verb lõi của Windows — không nên xóa vì sẽ hỏng chức năng cơ bản (mở, in, chạy...).
@@ -47,7 +57,7 @@ public static class ContextMenuCleanerService
         var result = new List<ContextMenuEntry>();
         using var cr = Registry.ClassesRoot;
 
-        foreach (var (subPath, scope, isPlainShell) in ScanTargets)
+        foreach (var (subPath, scopeKey, isPlainShell) in ScanTargets)
         {
             try
             {
@@ -100,7 +110,7 @@ public static class ContextMenuCleanerService
                         result.Add(new ContextMenuEntry
                         {
                             Name = display,
-                            Scope = scope,
+                            Scope = ScopeDisplay(scopeKey),
                             RegPath = $@"HKCR\{subPath}\{name}",
                             Target = target,
                             IsHandler = !isPlainShell,

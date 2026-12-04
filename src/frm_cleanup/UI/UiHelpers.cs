@@ -284,7 +284,7 @@ internal static class UiHelpers
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Không thể mở thư mục: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(Strings.T($"Không thể mở thư mục: {ex.Message}", $"Could not open folder: {ex.Message}"), "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 }

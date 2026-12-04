@@ -850,7 +850,7 @@ public partial class MainForm : Form
             {
                 Dock = DockStyle.Top,
                 Height = 60,
-                Text = $"Không thể tải tab '{key}': {ex.Message}",
+                Text = Strings.T($"Không thể tải tab '{key}': {ex.Message}", $"Could not load tab '{key}': {ex.Message}"),
                 ForeColor = Theme.Danger,
             });
         }

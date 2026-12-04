@@ -52,7 +52,9 @@ public static class AutoCleanService
             AppDataService.SaveSettings(settings);
 
             AppDataService.WriteLog("AutoClean", "Run",
-                $"Đã xóa {deletedFiles} file, giải phóng {UI.UiHelpers.FormatBytes(freedBytes)}, bỏ qua {skippedFiles} file");
+                UI.Strings.T(
+                    $"Đã xóa {deletedFiles} file, giải phóng {UI.UiHelpers.FormatBytes(freedBytes)}, bỏ qua {skippedFiles} file",
+                    $"Deleted {deletedFiles} files, freed {UI.UiHelpers.FormatBytes(freedBytes)}, skipped {skippedFiles} files"));
         }
         catch (Exception ex)
         {

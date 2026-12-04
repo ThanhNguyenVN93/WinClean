@@ -73,7 +73,7 @@ public static class FileEncrypterService
         inFs.ReadExactly(salt);
         inFs.ReadExactly(iv);
         if (!magic.AsSpan().SequenceEqual(Magic))
-            throw new InvalidDataException("Không phải file do WinClean mã hoá.");
+            throw new InvalidDataException(Strings.T("Không phải file do WinClean mã hoá.", "Not a file encrypted by WinClean."));
 
         byte[] key = DeriveKey(password, salt);
         using var aes = Aes.Create();
