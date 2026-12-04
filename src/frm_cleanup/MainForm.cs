@@ -569,8 +569,6 @@ public partial class MainForm : Form
     {
         var wrap = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Theme.SidebarBg, Padding = new Padding(10, 4, 10, 6) };
 
-        // Dùng TextBox gốc của Windows (không phải Guna2TextBox) — control skin tùy biến của thư viện Guna
-        // không ráp dấu được với các bộ gõ kiểu Unikey, trong khi TextBox chuẩn luôn tương thích.
         var box = new TextBox
         {
             Dock = DockStyle.Fill,
@@ -583,25 +581,15 @@ public partial class MainForm : Form
 
         var filterTimer = new System.Windows.Forms.Timer { Interval = 150 };
         filterTimer.Tick += (_, _) => { filterTimer.Stop(); FilterNav(box.Text); };
-        box.TextChanged += (_, _) =>
-        {
-            filterTimer.Stop();
-            filterTimer.Start();
-            AppDataService.WriteLog("NavSearch", "TextChanged", $"Text='{box.Text}' Len={box.Text.Length}");
-        };
+        box.TextChanged += (_, _) => { filterTimer.Stop(); filterTimer.Start(); };
         box.Disposed += (_, _) => filterTimer.Dispose();
         box.KeyDown += (_, e) =>
         {
-            AppDataService.WriteLog("NavSearch", "KeyDown", $"KeyCode={e.KeyCode} KeyValue={e.KeyValue} Modifiers={e.Modifiers} Control={e.Control} Alt={e.Alt}");
             if (e.KeyCode != Keys.Enter) return;
             e.SuppressKeyPress = true;
             var firstMatch = _navGroups.SelectMany(g => g.Items).FirstOrDefault(n => n.Visible);
             if (firstMatch is null) return;
             SwitchTab(firstMatch.TabKey);
-        };
-        box.KeyPress += (_, e) =>
-        {
-            AppDataService.WriteLog("NavSearch", "KeyPress", $"KeyChar='{e.KeyChar}' (U+{(int)e.KeyChar:X4}) Handled={e.Handled}");
         };
         wrap.Controls.Add(box);
         return wrap;
