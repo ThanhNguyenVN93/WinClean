@@ -98,9 +98,8 @@ internal static class TabSoftwareHealth
             int w = trendChart.Width, h = trendChart.Height;
             if (history.Count < 2 || w <= 0 || h <= 0)
             {
-                using var f = Theme.FontSmall;
                 using var b = new SolidBrush(Theme.MutedText);
-                g.DrawString(Strings.T("Chưa đủ dữ liệu — quay lại sau vài ngày để xem xu hướng.", "Not enough data yet — check back in a few days to see the trend."), f, b, 4, h / 2f - 8);
+                g.DrawString(Strings.T("Chưa đủ dữ liệu — quay lại sau vài ngày để xem xu hướng.", "Not enough data yet — check back in a few days to see the trend."), Theme.FontSmall, b, 4, h / 2f - 8);
                 return;
             }
 

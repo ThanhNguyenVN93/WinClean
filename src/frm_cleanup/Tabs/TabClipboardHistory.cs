@@ -27,7 +27,7 @@ internal static class TabClipboardHistory
         toggleRow.Height = 54;
 
         var btnClear = Button(Strings.T("🧹 Xóa mục chưa ghim", "🧹 Clear Unpinned"), ButtonKind.Danger);
-        var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 0, 0, 8) };
+        var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 10, 0, 8) };
         toolbar.Controls.Add(btnClear);
 
         var lblStatus = SectionLabel("");
