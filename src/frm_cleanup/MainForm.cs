@@ -590,7 +590,10 @@ public partial class MainForm : Form
             BorderColor = Theme.SidebarSeparator,
             Font = Theme.FontSmall,
         };
-        box.TextChanged += (_, _) => FilterNav(box.Text);
+        var filterTimer = new System.Windows.Forms.Timer { Interval = 150 };
+        filterTimer.Tick += (_, _) => { filterTimer.Stop(); FilterNav(box.Text); };
+        box.TextChanged += (_, _) => { filterTimer.Stop(); filterTimer.Start(); };
+        box.Disposed += (_, _) => filterTimer.Dispose();
         box.KeyDown += (_, e) =>
         {
             if (e.KeyCode != Keys.Enter) return;
