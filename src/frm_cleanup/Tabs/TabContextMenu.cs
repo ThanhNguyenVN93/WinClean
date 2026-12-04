@@ -48,6 +48,21 @@ internal static class TabContextMenu
             }
         };
 
+        var chkAddOpenAppMenu = CheckBox(
+            Strings.T("Thêm \"Mở WinClean\" vào menu chuột phải của mọi file/thư mục/ổ đĩa", "Add \"Open WinClean\" to the right-click menu of every file/folder/drive"),
+            ContextMenuCleanerService.IsOpenAppMenuRegistered());
+        var chkAddOpenAppMenuRow = CheckBoxRow(chkAddOpenAppMenu);
+        chkAddOpenAppMenu.CheckedChanged += (_, _) =>
+        {
+            bool ok = ContextMenuCleanerService.SetOpenAppMenuRegistered(chkAddOpenAppMenu.Checked);
+            if (!ok)
+            {
+                MessageBox.Show(
+                    Strings.T("Không thể cập nhật menu chuột phải.", "Could not update the right-click menu."),
+                    "Context Menu Cleaner", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        };
+
         var grid = new DataGridView
         {
             Dock = DockStyle.Fill,
@@ -164,6 +179,7 @@ internal static class TabContextMenu
 
         root.Controls.Add(card);
         root.Controls.Add(lblStatus);
+        root.Controls.Add(chkAddOpenAppMenuRow);
         root.Controls.Add(chkAddScanMenuRow);
         root.Controls.Add(toolbar);
 
