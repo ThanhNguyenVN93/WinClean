@@ -52,6 +52,15 @@ internal static class TabUninstaller
             "Quản lý ứng dụng đã cài đặt. Nếu trình gỡ gốc bị lỗi hoặc đã mất, dùng \"Gỡ bỏ cưỡng chế\" rồi quét phần sót lại.",
             "Manage installed applications. If the native uninstaller fails or is missing, use \"Force Remove\" then scan for leftovers."));
 
+        var lblBusy = new Label { Dock = DockStyle.Top, Height = 20, Font = Theme.FontSmall, ForeColor = Theme.MutedText, Visible = false };
+        var barBusy = ProgressBar(Theme.Primary);
+        barBusy.Visible = false;
+        var busyTimer = new System.Windows.Forms.Timer { Interval = 300 };
+        busyTimer.Tick += (_, _) => barBusy.Value = (barBusy.Value + 10) % 100;
+        void StartBusy(string message) { lblBusy.Text = message; lblBusy.Visible = true; barBusy.Value = 0; barBusy.Visible = true; busyTimer.Start(); }
+        void StopBusy() { busyTimer.Stop(); lblBusy.Visible = false; barBusy.Visible = false; }
+        root.Disposed += (_, _) => busyTimer.Dispose();
+
         var grid = new DataGridView
         {
             Dock = DockStyle.Fill,
@@ -178,14 +187,16 @@ internal static class TabUninstaller
             if (confirm != DialogResult.Yes) return;
 
             btnUninstall.Enabled = false;
-            lblStatus.Text = Strings.T("Đang tạo điểm khôi phục hệ thống...", "Creating system restore point...");
+            StartBusy(Strings.T("Đang tạo điểm khôi phục hệ thống...", "Creating system restore point..."));
             var (rpOk, rpMsg) = await Task.Run(() => SystemRestoreService.CreateRestorePoint($"WinClean - before uninstall {app.Name}"));
             AppDataService.WriteLog("Uninstaller", "CreateRestorePoint", $"{app.Name}: {rpMsg}", rpOk ? LogLevel.Info : LogLevel.Warning);
             if (root.IsDisposed) return;
             btnUninstall.Enabled = true;
-            lblStatus.Text = Strings.T("Đang gỡ cài đặt...", "Uninstalling...");
+            StartBusy(Strings.T("Đang khởi chạy trình gỡ cài đặt...", "Launching the uninstaller..."));
 
-            if (UninstallerService.LaunchUninstaller(app))
+            bool launched = UninstallerService.LaunchUninstaller(app);
+            StopBusy();
+            if (launched)
                 AppDataService.WriteLog("Uninstaller", "Launch", app.Name);
             else
                 MessageBox.Show(Strings.T("Không thể khởi chạy trình gỡ cài đặt.", "Could not launch the uninstaller."), "Uninstaller", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -204,22 +215,41 @@ internal static class TabUninstaller
             if (confirm != DialogResult.Yes) return;
 
             btnForceRemove.Enabled = false;
-            lblStatus.Text = Strings.T("Đang tạo điểm khôi phục hệ thống...", "Creating system restore point...");
+            StartBusy(Strings.T("Đang tạo điểm khôi phục hệ thống...", "Creating system restore point..."));
             var (rpOk2, rpMsg2) = await Task.Run(() => SystemRestoreService.CreateRestorePoint($"WinClean - before force remove {app.Name}"));
             AppDataService.WriteLog("Uninstaller", "CreateRestorePoint", $"{app.Name}: {rpMsg2}", rpOk2 ? LogLevel.Info : LogLevel.Warning);
             if (root.IsDisposed) return;
 
-            bool ok = UninstallerService.ForceRemove(app, deleteInstallFolder: true);
+            StartBusy(Strings.T("Đang xóa khóa registry và thư mục cài đặt...", "Deleting the registry entry and install folder..."));
+            bool ok = await Task.Run(() => UninstallerService.ForceRemove(app, deleteInstallFolder: true));
             AppDataService.WriteLog("Uninstaller", "ForceRemove", $"{app.Name} - {(ok ? "OK" : "Partial/Failed")}");
             btnForceRemove.Enabled = true;
 
-            MessageBox.Show(
-                ok
-                    ? Strings.T("Đã gỡ bỏ cưỡng chế. Bạn có thể quét phần sót lại ngay bây giờ.", "Force removed. You can scan for leftovers now.")
-                    : Strings.T("Gỡ bỏ một phần — một số mục có thể cần quyền Admin, hoặc đang bị khóa bởi tiến trình/antivirus đang chạy.", "Partially removed — some items may require Administrator rights, or are locked by a running process/antivirus."),
-                "Uninstaller", MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            if (!ok)
+            {
+                StopBusy();
+                MessageBox.Show(
+                    Strings.T("Gỡ bỏ một phần — một số mục có thể cần quyền Admin, hoặc đang bị khóa bởi tiến trình/antivirus đang chạy.", "Partially removed — some items may require Administrator rights, or are locked by a running process/antivirus."),
+                    "Uninstaller", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                RefreshList();
+                return;
+            }
+
+            StartBusy(Strings.T("Đang tự động quét phần sót lại...", "Automatically scanning for leftovers..."));
+            var autoLeftovers = await UninstallerService.ScanLeftoversAsync(app.Name);
+            StopBusy();
+            if (root.IsDisposed) return;
 
             RefreshList();
+
+            if (autoLeftovers.Count == 0)
+            {
+                MessageBox.Show(Strings.T("Đã gỡ bỏ cưỡng chế. Không tìm thấy phần sót lại nào.", "Force removed. No leftovers found."), "Uninstaller", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using var dlg = BuildLeftoverDialog(app.Name, autoLeftovers);
+            dlg.ShowDialog(root.FindForm());
         };
 
         btnOpenLocation.Click += (_, _) =>
@@ -235,7 +265,9 @@ internal static class TabUninstaller
             if (app is null) return;
 
             btnScanLeftover.Enabled = false;
+            StartBusy(Strings.T("Đang quét phần sót lại...", "Scanning for leftovers..."));
             var leftovers = await UninstallerService.ScanLeftoversAsync(app.Name);
+            StopBusy();
             btnScanLeftover.Enabled = true;
             if (root.IsDisposed) return;
 
@@ -253,6 +285,8 @@ internal static class TabUninstaller
         RefreshList();
 
         root.Controls.Add(card);
+        root.Controls.Add(barBusy);
+        root.Controls.Add(lblBusy);
         root.Controls.Add(lblStatus);
         root.Controls.Add(toolbar);
         root.Controls.Add(searchBar);
