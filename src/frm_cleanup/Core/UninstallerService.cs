@@ -28,6 +28,7 @@ public sealed class LeftoverItem
 {
     public string Path { get; init; } = "";
     public bool IsRegistry { get; init; }
+    public bool IsFile { get; init; }
     public RegistryHive Hive { get; init; }
     public RegistryView View { get; init; }
 }
@@ -284,6 +285,7 @@ public static class UninstallerService
             try
             {
                 Directory.Delete(app.InstallLocation, recursive: true);
+                RemoveEmptyParentFolders(app.InstallLocation);
             }
             catch
             {
@@ -292,6 +294,42 @@ public static class UninstallerService
         }
 
         return ok;
+    }
+
+    /// <summary>Sau khi xóa thư mục cài đặt, dọn luôn các thư mục cha (vd thư mục theo tên nhà phát hành như
+    /// "Program Files\VS Revo Group") nếu chúng rỗng - nhưng không bao giờ đụng tới Program Files/ProgramData gốc.</summary>
+    private static void RemoveEmptyParentFolders(string deletedPath)
+    {
+        var protectedRoots = new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFilesX86),
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        };
+
+        string? parent = Path.GetDirectoryName(deletedPath);
+        while (!string.IsNullOrWhiteSpace(parent) && Directory.Exists(parent))
+        {
+            if (protectedRoots.Any(r => string.Equals(r, parent, StringComparison.OrdinalIgnoreCase)))
+                break;
+
+            try
+            {
+                if (Directory.EnumerateFileSystemEntries(parent).Any())
+                    break;
+                Directory.Delete(parent);
+            }
+            catch
+            {
+                break;
+            }
+
+            parent = Path.GetDirectoryName(parent);
+        }
     }
 
     public static Task<List<LeftoverItem>> ScanLeftoversAsync(string appName)
@@ -344,6 +382,52 @@ public static class UninstallerService
                 }
             }
 
+            // Shortcut (.lnk) rác ở Start Menu / Desktop - quét thêm 1 cấp con vì shortcut thường nằm
+            // trong thư mục con theo tên nhà phát hành (vd Start Menu\Programs\VS Revo Group\Revo Uninstaller Pro.lnk).
+            var shortcutRoots = new List<string>
+            {
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu), "Programs"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs"),
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory),
+                Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+            };
+
+            void ScanShortcutFolder(string folder)
+            {
+                if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return;
+                try
+                {
+                    foreach (var entry in Directory.EnumerateFileSystemEntries(folder))
+                    {
+                        var name = Path.GetFileNameWithoutExtension(entry);
+                        bool isDir = Directory.Exists(entry);
+                        bool isLnk = !isDir && entry.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase);
+                        if (!isDir && !isLnk) continue;
+                        if (name.Contains(appName, StringComparison.OrdinalIgnoreCase))
+                            items.Add(new LeftoverItem { Path = entry, IsFile = isLnk });
+                    }
+                }
+                catch
+                {
+                    // skip inaccessible folder
+                }
+            }
+
+            foreach (var shortcutRoot in shortcutRoots.Distinct())
+            {
+                ScanShortcutFolder(shortcutRoot);
+                if (!Directory.Exists(shortcutRoot)) continue;
+                try
+                {
+                    foreach (var subDir in Directory.EnumerateDirectories(shortcutRoot))
+                        ScanShortcutFolder(subDir);
+                }
+                catch
+                {
+                    // skip inaccessible folder
+                }
+            }
+
             // Leftover registry subkeys under HKCU/HKLM Software
             var regRoots = new (RegistryHive Hive, RegistryView View, string Path)[]
             {
@@ -387,6 +471,20 @@ public static class UninstallerService
                 {
                     using var baseKey = RegistryKey.OpenBaseKey(item.Hive, item.View);
                     baseKey.DeleteSubKeyTree(item.Path, throwOnMissingSubKey: false);
+                    deleted++;
+                }
+                catch
+                {
+                    failed++;
+                }
+                continue;
+            }
+
+            if (item.IsFile)
+            {
+                try
+                {
+                    if (File.Exists(item.Path)) File.Delete(item.Path);
                     deleted++;
                 }
                 catch
