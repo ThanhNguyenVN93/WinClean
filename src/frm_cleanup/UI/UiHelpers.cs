@@ -61,6 +61,56 @@ internal static class UiHelpers
         return btn;
     }
 
+    /// <summary>Hộp thoại nhập 1 dòng text đơn giản (WinForms không có InputBox sẵn như VB).
+    /// Trả về null nếu người dùng bấm Hủy hoặc đóng cửa sổ.</summary>
+    public static string? PromptText(string title, string message, string placeholder = "")
+    {
+        using var dlg = new Form
+        {
+            Text = title,
+            Size = new Size(420, 180),
+            StartPosition = FormStartPosition.CenterParent,
+            BackColor = Theme.MainBg,
+            ForeColor = Theme.TitleText,
+            Font = Theme.FontBase,
+            MinimizeBox = false,
+            MaximizeBox = false,
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+        };
+
+        var lbl = new Label { Text = message, Dock = DockStyle.Top, Height = 44, Padding = new Padding(12, 12, 12, 0), ForeColor = Theme.TitleText };
+        var txt = new Guna2TextBox
+        {
+            Dock = DockStyle.Top,
+            Margin = new Padding(12, 0, 12, 0),
+            PlaceholderText = placeholder,
+            ForeColor = Theme.TitleText,
+            FillColor = Theme.CardBg,
+            BorderColor = Theme.CardBorder,
+        };
+        var txtWrap = new Panel { Dock = DockStyle.Top, Height = 44, Padding = new Padding(12, 0, 12, 0) };
+        txtWrap.Controls.Add(txt);
+
+        string? result = null;
+        var btnOk = Button(Strings.T("OK", "OK"), ButtonKind.Primary);
+        var btnCancel = Button(Strings.T("Hủy", "Cancel"));
+        btnOk.Click += (_, _) => { result = txt.Text.Trim(); dlg.DialogResult = DialogResult.OK; };
+        btnCancel.Click += (_, _) => dlg.DialogResult = DialogResult.Cancel;
+        txt.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; btnOk.PerformClick(); } };
+
+        var btnRow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(12, 8, 12, 0) };
+        btnRow.Controls.Add(btnCancel);
+        btnRow.Controls.Add(btnOk);
+
+        dlg.Controls.Add(btnRow);
+        dlg.Controls.Add(txtWrap);
+        dlg.Controls.Add(lbl);
+        dlg.AcceptButton = btnOk;
+        dlg.CancelButton = btnCancel;
+
+        return dlg.ShowDialog() == DialogResult.OK ? result : null;
+    }
+
     public static Guna2Panel Card()
     {
         return new Guna2Panel

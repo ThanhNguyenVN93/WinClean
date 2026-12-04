@@ -35,6 +35,7 @@ internal static class TabUninstaller
 
         var btnUninstall = Button(Strings.T("🗑 Gỡ cài đặt", "🗑 Uninstall"), ButtonKind.Primary);
         var btnScanLeftover = Button(Strings.T("🔍 Quét phần sót lại", "🔍 Scan Leftovers"));
+        var btnScanByName = Button(Strings.T("🔎 Quét theo tên...", "🔎 Scan by Name..."));
         var btnForceRemove = Button(Strings.T("💣 Gỡ bỏ cưỡng chế", "💣 Force Remove"), ButtonKind.Danger);
         var btnOpenLocation = Button(Strings.T("📂 Mở vị trí", "📂 Open Location"));
 
@@ -46,11 +47,11 @@ internal static class TabUninstaller
             WrapContents = true,
             Padding = new Padding(0, 0, 0, 8)
         };
-        toolbar.Controls.AddRange(new Control[] { btnUninstall, btnScanLeftover, btnForceRemove, btnOpenLocation });
+        toolbar.Controls.AddRange(new Control[] { btnUninstall, btnScanLeftover, btnScanByName, btnForceRemove, btnOpenLocation });
 
         var lblStatus = SectionLabel(Strings.T(
-            "Quản lý ứng dụng đã cài đặt. Nếu trình gỡ gốc bị lỗi hoặc đã mất, dùng \"Gỡ bỏ cưỡng chế\" rồi quét phần sót lại.",
-            "Manage installed applications. If the native uninstaller fails or is missing, use \"Force Remove\" then scan for leftovers."));
+            "Quản lý ứng dụng đã cài đặt. Nếu trình gỡ gốc bị lỗi hoặc đã mất, dùng \"Gỡ bỏ cưỡng chế\" rồi quét phần sót lại. Ứng dụng đã gỡ xong (không còn trong danh sách) thì dùng \"Quét theo tên...\".",
+            "Manage installed applications. If the native uninstaller fails or is missing, use \"Force Remove\" then scan for leftovers. For an app already fully uninstalled (no longer in the list), use \"Scan by Name...\"."));
 
         var lblBusy = new Label { Dock = DockStyle.Top, Height = 20, Font = Theme.FontSmall, ForeColor = Theme.MutedText, Visible = false };
         var barBusy = ProgressBar(Theme.Primary);
@@ -280,6 +281,37 @@ internal static class TabUninstaller
             using var dlg = BuildLeftoverDialog(app.Name, leftovers);
             dlg.ShowDialog(root.FindForm());
             RefreshList();
+        };
+
+        btnScanByName.Click += async (_, _) =>
+        {
+            var name = PromptText(
+                Strings.T("Quét theo tên", "Scan by Name"),
+                Strings.T("Nhập tên ứng dụng đã gỡ (vd: Glary Utilities, Revo Uninstaller) để tìm phần sót lại:", "Enter the name of an already-uninstalled app (e.g. Glary Utilities, Revo Uninstaller) to find leftovers:"),
+                Strings.T("Tên ứng dụng...", "Application name..."));
+            if (string.IsNullOrWhiteSpace(name)) return;
+
+            if (name.Trim().Length < 3)
+            {
+                MessageBox.Show(Strings.T("Nhập ít nhất 3 ký tự để tránh quét nhầm.", "Enter at least 3 characters to avoid false matches."), "Uninstaller", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            btnScanByName.Enabled = false;
+            StartBusy(Strings.T($"Đang quét phần sót lại của \"{name}\"...", $"Scanning for leftovers of \"{name}\"..."));
+            var leftovers = await UninstallerService.ScanLeftoversAsync(name.Trim());
+            StopBusy();
+            btnScanByName.Enabled = true;
+            if (root.IsDisposed) return;
+
+            if (leftovers.Count == 0)
+            {
+                MessageBox.Show(Strings.T("Không tìm thấy phần sót lại nào.", "No leftovers found."), "Uninstaller", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using var dlg = BuildLeftoverDialog(name.Trim(), leftovers);
+            dlg.ShowDialog(root.FindForm());
         };
 
         RefreshList();
