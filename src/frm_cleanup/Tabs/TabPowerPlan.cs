@@ -85,14 +85,20 @@ internal static class TabPowerPlan
         btnGameMode.Click += (_, _) => navigate("gamemode");
         gameModeBadge.Text = "";
 
+        bool isRefreshing = false;
         async void RefreshNow()
         {
-            if (root.IsDisposed) return;
-            var plans = await PerformanceModeService.GetAllPlansAsync();
-            if (root.IsDisposed) return;
+            if (root.IsDisposed || isRefreshing) return;
+            isRefreshing = true;
+            try
+            {
+                var plans = await PerformanceModeService.GetAllPlansAsync();
+                if (root.IsDisposed) return;
 
-            cardsFlow.Controls.Clear();
-            cardsFlow.Controls.Add(gameModeCard);
+                var oldCards = cardsFlow.Controls.Cast<Control>().Where(c => c != gameModeCard).ToList();
+                cardsFlow.Controls.Clear();
+                foreach (var c in oldCards) c.Dispose();
+                cardsFlow.Controls.Add(gameModeCard);
 
             foreach (var (guid, icon, viName, enName, viDesc, enDesc) in Known)
             {
@@ -158,6 +164,11 @@ internal static class TabPowerPlan
                     }
                 };
                 cardsFlow.Controls.Add(card);
+            }
+            }
+            finally
+            {
+                isRefreshing = false;
             }
         }
 

@@ -99,7 +99,9 @@ internal static class TabWindowsUpdate
 
         btnPause.Click += (_, _) =>
         {
-            int days = (cmbDays.SelectedIndex + 1) * 7;
+            int[] dayOptions = { 7, 14, 21, 35 };
+            int idx = cmbDays.SelectedIndex;
+            int days = (idx >= 0 && idx < dayOptions.Length) ? dayOptions[idx] : 7;
             if (WindowsUpdateService.PauseFor(days))
             {
                 AppDataService.WriteLog("WindowsUpdate", "Pause", $"{days} days");

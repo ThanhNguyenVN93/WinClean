@@ -52,8 +52,15 @@ public static class SystemToolsService
                         try
                         {
                             dynamic shortcut = ((dynamic)shell).CreateShortcut(lnk);
-                            string target = shortcut.TargetPath as string ?? "";
-                            if (Marshal.IsComObject(shortcut)) Marshal.ReleaseComObject(shortcut);
+                            string target = "";
+                            try
+                            {
+                                target = shortcut.TargetPath as string ?? "";
+                            }
+                            finally
+                            {
+                                if (Marshal.IsComObject(shortcut)) Marshal.ReleaseComObject(shortcut);
+                            }
 
                             if (string.IsNullOrWhiteSpace(target)) continue;
                             string expanded = Environment.ExpandEnvironmentVariables(target.Trim());
@@ -123,8 +130,14 @@ public static class SystemToolsService
                 };
                 using var proc = Process.Start(psi);
                 if (proc == null) return (false, "Cannot start ipconfig.exe");
+                var errTask = proc.StandardError.ReadToEndAsync();
                 string output = proc.StandardOutput.ReadToEnd();
-                proc.WaitForExit(5000);
+                if (!proc.WaitForExit(5000))
+                {
+                    try { proc.Kill(); } catch { }
+                    return (false, "ipconfig.exe timed out");
+                }
+                _ = errTask.GetAwaiter().GetResult();
                 return (proc.ExitCode == 0, output.Trim());
             }
             catch (Exception ex)
@@ -134,21 +147,28 @@ public static class SystemToolsService
         });
     }
 
-    private static (bool Success, string Output) RunNetsh(string arguments)
+    private static (bool Success, string Output) RunNetsh(params string[] arguments)
     {
         try
         {
-            var psi = new ProcessStartInfo("netsh.exe", arguments)
+            var psi = new ProcessStartInfo("netsh.exe")
             {
                 CreateNoWindow = true,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             };
+            foreach (var a in arguments) psi.ArgumentList.Add(a);
             using var proc = Process.Start(psi);
             if (proc == null) return (false, "Cannot start netsh.exe");
-            string output = proc.StandardOutput.ReadToEnd() + proc.StandardError.ReadToEnd();
-            proc.WaitForExit(10000);
+            var errTask = proc.StandardError.ReadToEndAsync();
+            string stdout = proc.StandardOutput.ReadToEnd();
+            if (!proc.WaitForExit(10000))
+            {
+                try { proc.Kill(); } catch { }
+                return (false, "netsh.exe timed out");
+            }
+            string output = stdout + errTask.GetAwaiter().GetResult();
             return (proc.ExitCode == 0, output.Trim());
         }
         catch (Exception ex)
@@ -167,22 +187,25 @@ public static class SystemToolsService
             .FirstOrDefault();
 
     public static Task<(bool Success, string Output)> ResetWinsockAsync() =>
-        Task.Run(() => RunNetsh("winsock reset"));
+        Task.Run(() => RunNetsh("winsock", "reset"));
 
     public static Task<(bool Success, string Output)> ResetTcpIpAsync() =>
-        Task.Run(() => RunNetsh("int ip reset"));
+        Task.Run(() => RunNetsh("int", "ip", "reset"));
 
     public static Task<(bool Success, string Output)> SetDnsAsync(string primary, string secondary)
     {
         return Task.Run(() =>
         {
+            if (!System.Net.IPAddress.TryParse(primary, out _) || !System.Net.IPAddress.TryParse(secondary, out _))
+                return (false, "Invalid DNS IP address.");
+
             string? adapter = GetActiveAdapterName();
             if (adapter is null) return (false, "No active network adapter found.");
 
-            var (ok1, out1) = RunNetsh($"interface ip set dns name=\"{adapter}\" static {primary} primary");
+            var (ok1, out1) = RunNetsh("interface", "ip", "set", "dns", $"name={adapter}", "static", primary, "primary");
             if (!ok1) return (false, out1);
 
-            var (ok2, out2) = RunNetsh($"interface ip add dns name=\"{adapter}\" {secondary} index=2");
+            var (ok2, out2) = RunNetsh("interface", "ip", "add", "dns", $"name={adapter}", secondary, "index=2");
             return (ok2, ok2 ? "" : out2);
         });
     }
@@ -193,7 +216,7 @@ public static class SystemToolsService
         {
             string? adapter = GetActiveAdapterName();
             if (adapter is null) return (false, "No active network adapter found.");
-            return RunNetsh($"interface ip set dns name=\"{adapter}\" dhcp");
+            return RunNetsh("interface", "ip", "set", "dns", $"name={adapter}", "dhcp");
         });
     }
 }

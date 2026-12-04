@@ -134,40 +134,49 @@ internal static class TabBootTime
             btnRefresh.Enabled = false;
             lblStatus.Text = Strings.T("Đang đọc Event Log...", "Reading Event Log...");
 
-            var (available, data, error) = await BootTimeAnalyzerService.GetBootHistoryAsync();
-            if (root.IsDisposed) return;
-
-            if (!available)
+            try
             {
-                lblStatus.Text = error;
-                btnRefresh.Enabled = true;
-                return;
+                var (available, data, error) = await BootTimeAnalyzerService.GetBootHistoryAsync();
+                if (root.IsDisposed) return;
+
+                if (!available)
+                {
+                    lblStatus.Text = error;
+                    return;
+                }
+
+                records = data;
+                records.Reverse(); // oldest -> newest for chart
+                chartPanel.Invalidate();
+
+                grid.Rows.Clear();
+                foreach (var r in Enumerable.Reverse(records)) // newest first in table
+                {
+                    grid.Rows.Add(
+                        r.BootTimeUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm"),
+                        $"{r.TotalBootSeconds:F1}s",
+                        $"{r.MainPathSeconds:F1}s",
+                        $"{r.BootPostBootSeconds:F1}s");
+                }
+
+                var (avg, best, worst) = BootTimeAnalyzerService.Summarize(records);
+                lblAvg.Text = $"{avg:F1}s";
+                lblBest.Text = $"{best:F1}s";
+                lblWorst.Text = $"{worst:F1}s";
+
+                lblStatus.Text = records.Count > 0
+                    ? Strings.T($"Tìm thấy {records.Count} lần khởi động gần nhất.", $"Found {records.Count} recent boot records.")
+                    : Strings.T("Chưa có dữ liệu boot nào được ghi lại.", "No boot records found yet.");
             }
-
-            records = data;
-            records.Reverse(); // oldest -> newest for chart
-            chartPanel.Invalidate();
-
-            grid.Rows.Clear();
-            foreach (var r in Enumerable.Reverse(records)) // newest first in table
+            catch (Exception ex)
             {
-                grid.Rows.Add(
-                    r.BootTimeUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm"),
-                    $"{r.TotalBootSeconds:F1}s",
-                    $"{r.MainPathSeconds:F1}s",
-                    $"{r.BootPostBootSeconds:F1}s");
+                if (!root.IsDisposed)
+                    lblStatus.Text = Strings.T($"Lỗi đọc Event Log: {ex.Message}", $"Event Log error: {ex.Message}");
             }
-
-            var (avg, best, worst) = BootTimeAnalyzerService.Summarize(records);
-            lblAvg.Text = $"{avg:F1}s";
-            lblBest.Text = $"{best:F1}s";
-            lblWorst.Text = $"{worst:F1}s";
-
-            lblStatus.Text = records.Count > 0
-                ? Strings.T($"Tìm thấy {records.Count} lần khởi động gần nhất.", $"Found {records.Count} recent boot records.")
-                : Strings.T("Chưa có dữ liệu boot nào được ghi lại.", "No boot records found yet.");
-
-            btnRefresh.Enabled = true;
+            finally
+            {
+                if (!root.IsDisposed) btnRefresh.Enabled = true;
+            }
         }
 
         btnRefresh.Click += (_, _) => RefreshData();
@@ -194,8 +203,10 @@ internal static class TabBootTime
         }
 
         const int padding = 8;
-        float max = Math.Max(5f, records.Max(r => (float)r.TotalBootSeconds)) * 1.15f;
         var plot = new RectangleF(padding, padding, bounds.Width - padding * 2, bounds.Height - padding * 2);
+        if (plot.Width <= 0 || plot.Height <= 0) return;
+
+        float max = Math.Max(5f, records.Max(r => (float)r.TotalBootSeconds)) * 1.15f;
 
         float slotWidth = plot.Width / records.Count;
         float barWidth = Math.Min(28f, slotWidth * 0.6f);

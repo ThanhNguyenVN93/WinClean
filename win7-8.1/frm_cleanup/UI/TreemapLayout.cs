@@ -27,6 +27,11 @@ public static class TreemapLayout
         while (remaining.Count > 0)
         {
             double shortSide = Math.Min(rect.Width, rect.Height);
+            if (shortSide <= 0)
+            {
+                // Float rounding collapsed remaining rect to 0 — stop cleanly instead of dividing by zero.
+                break;
+            }
             var candidateSizes = new List<double>(currentRowSizes) { remainingSizes[0] };
 
             if (currentRow.Count == 0 || Worst(candidateSizes, shortSide) <= Worst(currentRowSizes, shortSide))
@@ -66,21 +71,26 @@ public static class TreemapLayout
         if (rowTotal <= 0 || bounds.Width <= 0 || bounds.Height <= 0) return bounds;
 
         bool horizontal = bounds.Width >= bounds.Height;
-        float rowThickness = (float)(rowTotal / (horizontal ? bounds.Height : bounds.Width));
+        float stripSpan = horizontal ? bounds.Height : bounds.Width;
+        float rowThickness = (float)(rowTotal / stripSpan);
+        if (rowThickness <= 0) return bounds;
+        rowThickness = Math.Min(rowThickness, horizontal ? bounds.Width : bounds.Height);
 
-        float offset = horizontal ? bounds.Left : bounds.Top;
+        // When horizontal == true, we slice a vertical column on the left (width = rowThickness),
+        // so cells inside this strip stack vertically along Y; vice versa for horizontal == false.
+        float offset = horizontal ? bounds.Top : bounds.Left;
         for (int i = 0; i < row.Count; i++)
         {
             float length = (float)(sizes[i] / rowThickness);
             RectangleF cell = horizontal
-                ? new RectangleF(offset, bounds.Top, rowThickness, length)
-                : new RectangleF(bounds.Left, offset, length, rowThickness);
+                ? new RectangleF(bounds.Left, offset, rowThickness, length)
+                : new RectangleF(offset, bounds.Top, length, rowThickness);
             result.Add((row[i], cell));
             offset += length;
         }
 
         return horizontal
-            ? new RectangleF(bounds.Left + rowThickness, bounds.Top, bounds.Width - rowThickness, bounds.Height)
-            : new RectangleF(bounds.Left, bounds.Top + rowThickness, bounds.Width, bounds.Height - rowThickness);
+            ? new RectangleF(bounds.Left + rowThickness, bounds.Top, Math.Max(0f, bounds.Width - rowThickness), bounds.Height)
+            : new RectangleF(bounds.Left, bounds.Top + rowThickness, bounds.Width, Math.Max(0f, bounds.Height - rowThickness));
     }
 }

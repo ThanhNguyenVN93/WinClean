@@ -131,8 +131,17 @@ public static class BrowserCleanerService
         return 0;
     }
 
-    public static bool IsBrowserRunning(IEnumerable<string> processNames) =>
-        processNames.Any(name => Process.GetProcessesByName(name).Length > 0);
+    public static bool IsBrowserRunning(IEnumerable<string> processNames)
+    {
+        foreach (var name in processNames)
+        {
+            var procs = Process.GetProcessesByName(name);
+            bool any = procs.Length > 0;
+            foreach (var p in procs) p.Dispose();
+            if (any) return true;
+        }
+        return false;
+    }
 
     public static void CloseBrowser(IEnumerable<string> processNames)
     {
@@ -140,13 +149,16 @@ public static class BrowserCleanerService
         {
             foreach (var proc in Process.GetProcessesByName(name))
             {
-                try
+                using (proc)
                 {
-                    proc.CloseMainWindow();
-                    if (!proc.WaitForExit(3000))
-                        proc.Kill();
+                    try
+                    {
+                        proc.CloseMainWindow();
+                        if (!proc.WaitForExit(3000))
+                            proc.Kill();
+                    }
+                    catch { /* already exited or access denied */ }
                 }
-                catch { /* already exited or access denied */ }
             }
         }
     }
@@ -163,13 +175,15 @@ public static class BrowserCleanerService
                 {
                     if (File.Exists(path))
                     {
-                        freed += new FileInfo(path).Length;
+                        long len = new FileInfo(path).Length;
                         File.Delete(path);
+                        freed += len;
                     }
                     else if (Directory.Exists(path))
                     {
-                        freed += GetPathSize(path);
+                        long dirLen = GetPathSize(path);
                         Directory.Delete(path, recursive: true);
+                        freed += dirLen;
                     }
                 }
                 catch

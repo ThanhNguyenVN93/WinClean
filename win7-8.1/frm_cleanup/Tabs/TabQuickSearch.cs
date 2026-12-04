@@ -37,6 +37,8 @@ internal static class TabQuickSearch
             Dock = DockStyle.Fill,
             PlaceholderText = Strings.T("Nhập tên file/thư mục cần tìm...", "Type a file/folder name to search..."),
             ForeColor = Theme.TitleText,
+            FillColor = Theme.CardBg,
+            BorderColor = Theme.CardBorder,
         };
         var btnSearch = Button(Strings.T("🔍 Tìm", "🔍 Search"), ButtonKind.Primary);
         var btnStop = Button(Strings.T("⛔ Dừng", "⛔ Stop"), ButtonKind.Danger, enabled: false);
@@ -162,6 +164,8 @@ internal static class TabQuickSearch
             }
         }
 
+        root.Disposed += (_, _) => { cts?.Cancel(); cts?.Dispose(); cts = null; };
+
         btnSearch.Click += async (_, _) =>
         {
             string query = txtQuery.Text.Trim();
@@ -174,7 +178,10 @@ internal static class TabQuickSearch
             btnSearch.Enabled = false;
             btnStop.Enabled = true;
             grid.Rows.Clear();
-            cts = new CancellationTokenSource();
+            cts?.Cancel();
+            cts?.Dispose();
+            var myCts = new CancellationTokenSource();
+            cts = myCts;
             double searchElapsedMs = 0;
 
             async Task SearchViaOwnIndexAsync(bool asFallback)
@@ -184,8 +191,8 @@ internal static class TabQuickSearch
                     lblEngine.Text = Strings.T("🗂️ Đang xây index nền, chờ chút...", "🗂️ Background index is still building, please wait...");
                     StartBusy(Strings.T("⏳ Đang hoàn tất index nền...", "⏳ Finishing background indexing..."));
                     await QuickSearchService.WaitForIndexAsync();
-                    StopBusy();
                     if (root.IsDisposed) return;
+                    StopBusy();
                 }
                 else if (!QuickSearchService.IsOwnIndexBuilt)
                 {
@@ -194,13 +201,28 @@ internal static class TabQuickSearch
                     await Task.Run(() =>
                     {
                         QuickSearchService.BuildOwnIndex(
-                            n => { if (!root.IsDisposed) root.BeginInvoke(() => lblBusy.Text = Strings.T($"⏳ Đã quét {n:N0} mục...", $"⏳ Scanned {n:N0} item(s)...")); },
-                            cts!.Token);
-                        QuickSearchService.SaveIndexToDisk();
+                            n =>
+                            {
+                                if (root.IsDisposed) return;
+                                try
+                                {
+                                    root.BeginInvoke(() =>
+                                    {
+                                        if (!root.IsDisposed)
+                                            lblBusy.Text = Strings.T($"⏳ Đã quét {n:N0} mục...", $"⏳ Scanned {n:N0} item(s)...");
+                                    });
+                                }
+                                catch (ObjectDisposedException) { }
+                                catch (InvalidOperationException) { }
+                            },
+                            myCts.Token);
+                        if (!myCts.IsCancellationRequested)
+                            QuickSearchService.SaveIndexToDisk();
                     });
-                    StopBusy();
                     if (root.IsDisposed) return;
+                    StopBusy();
                 }
+                if (myCts.IsCancellationRequested) return;
                 lblEngine.Text = asFallback
                     ? Strings.T("🗂️ Everything không trả kết quả — đã tự chuyển sang index riêng.", "🗂️ Everything returned nothing — fell back to the own index.")
                     : Strings.T("🗂️ Đang dùng index tạm trong bộ nhớ.", "🗂️ Using in-memory temporary index.");
@@ -215,19 +237,20 @@ internal static class TabQuickSearch
             try
             {
                 bool useEverything = await Task.Run(QuickSearchService.TryFindEverything);
+                if (root.IsDisposed || myCts.IsCancellationRequested) return;
 
                 if (useEverything)
                 {
                     lblEngine.Text = Strings.T("⚡ Đang dùng Everything (tìm tức thì).", "⚡ Using Everything (instant search).");
                     var sw = Stopwatch.StartNew();
-                    var results = await Task.Run(() => QuickSearchService.SearchViaEverything(query, cts.Token));
+                    var results = await Task.Run(() => QuickSearchService.SearchViaEverything(query, myCts.Token));
                     sw.Stop();
                     searchElapsedMs = sw.Elapsed.TotalMilliseconds;
                     if (root.IsDisposed) return;
 
-                    if (results.Count == 0)
+                    if (results.Count == 0 && !myCts.IsCancellationRequested)
                         await SearchViaOwnIndexAsync(asFallback: true); // Everything không có instance chạy ngầm thực sự -> fallback âm thầm
-                    else
+                    else if (!myCts.IsCancellationRequested)
                         PopulateGrid(results);
                 }
                 else
@@ -235,10 +258,13 @@ internal static class TabQuickSearch
                     await SearchViaOwnIndexAsync(asFallback: false);
                 }
 
-                string timeText = searchElapsedMs < 1000
-                    ? Strings.T($"{searchElapsedMs:N0} ms", $"{searchElapsedMs:N0} ms")
-                    : Strings.T($"{searchElapsedMs / 1000:N2} giây", $"{searchElapsedMs / 1000:N2}s");
-                lblEngine.Text += Strings.T($" Tìm thấy {grid.Rows.Count} kết quả trong {timeText}.", $" Found {grid.Rows.Count} result(s) in {timeText}.");
+                if (!root.IsDisposed && !myCts.IsCancellationRequested)
+                {
+                    string timeText = searchElapsedMs < 1000
+                        ? Strings.T($"{searchElapsedMs:N0} ms", $"{searchElapsedMs:N0} ms")
+                        : Strings.T($"{searchElapsedMs / 1000:N2} giây", $"{searchElapsedMs / 1000:N2}s");
+                    lblEngine.Text += Strings.T($" Tìm thấy {grid.Rows.Count} kết quả trong {timeText}.", $" Found {grid.Rows.Count} result(s) in {timeText}.");
+                }
             }
             catch (Exception ex)
             {
@@ -253,6 +279,8 @@ internal static class TabQuickSearch
                     btnStop.Enabled = false;
                     StopBusy();
                 }
+                if (cts == myCts) cts = null;
+                myCts.Dispose();
             }
         };
 

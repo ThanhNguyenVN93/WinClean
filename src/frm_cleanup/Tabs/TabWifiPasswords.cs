@@ -25,16 +25,22 @@ internal static class TabWifiPasswords
         var cardsPanel = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
         var lblStatus = SectionLabel("");
 
+        bool isRefreshing = false;
         async void RefreshNow()
         {
-            if (root.IsDisposed) return;
+            if (root.IsDisposed || isRefreshing) return;
+            isRefreshing = true;
             btnRescan.Enabled = false;
             lblStatus.Text = Strings.T("Đang quét...", "Scanning...");
 
-            var profiles = await WifiPasswordService.GetProfilesAsync();
-            if (root.IsDisposed) return;
+            try
+            {
+                var profiles = await WifiPasswordService.GetProfilesAsync();
+                if (root.IsDisposed) return;
 
-            cardsPanel.Controls.Clear();
+                var oldCards = cardsPanel.Controls.Cast<Control>().ToList();
+                cardsPanel.Controls.Clear();
+                foreach (var c in oldCards) c.Dispose();
             var cards = new Guna2Panel[profiles.Count];
             for (int i = 0; i < profiles.Count; i++)
             {
@@ -103,11 +109,21 @@ internal static class TabWifiPasswords
             }
             UiHelpers.StackTop(cardsPanel, cards);
 
-            lblStatus.Text = profiles.Count == 0
-                ? Strings.T("Không tìm thấy mạng Wi-Fi nào đã lưu.", "No saved Wi-Fi networks found.")
-                : Strings.T($"Tìm thấy {profiles.Count} mạng Wi-Fi đã lưu. Bấm vào mật khẩu để hiện/ẩn.", $"Found {profiles.Count} saved Wi-Fi networks. Click the password to show/hide it.");
-            AppDataService.WriteLog("WifiPasswords", "Scan", $"count={profiles.Count}");
-            btnRescan.Enabled = true;
+                lblStatus.Text = profiles.Count == 0
+                    ? Strings.T("Không tìm thấy mạng Wi-Fi nào đã lưu.", "No saved Wi-Fi networks found.")
+                    : Strings.T($"Tìm thấy {profiles.Count} mạng Wi-Fi đã lưu. Bấm vào mật khẩu để hiện/ẩn.", $"Found {profiles.Count} saved Wi-Fi networks. Click the password to show/hide it.");
+                AppDataService.WriteLog("WifiPasswords", "Scan", $"count={profiles.Count}");
+            }
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    lblStatus.Text = Strings.T($"Lỗi khi quét: {ex.Message}", $"Scan error: {ex.Message}");
+            }
+            finally
+            {
+                isRefreshing = false;
+                if (!root.IsDisposed) btnRescan.Enabled = true;
+            }
         }
 
         btnRescan.Click += (_, _) => RefreshNow();

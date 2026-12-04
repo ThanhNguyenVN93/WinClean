@@ -29,6 +29,8 @@ internal static class TabDuplicateFiles
                 ? System.IO.Path.Combine(up, "Downloads")
                 : "",
             ForeColor = Theme.TitleText,
+            FillColor = Theme.CardBg,
+            BorderColor = Theme.CardBorder,
         };
         var btnBrowse = Button(Strings.T("📁 Chọn thư mục", "📁 Choose Folder"));
         var btnScan = Button(Strings.T("🔍 Quét trùng lặp", "🔍 Scan Duplicates"), ButtonKind.Primary);
@@ -140,7 +142,7 @@ internal static class TabDuplicateFiles
                 txtFolder.Text = fbd.SelectedPath;
         };
 
-        btnScan.Click += async (_, _) =>
+        async System.Threading.Tasks.Task ScanDuplicatesAsync()
         {
             string folder = txtFolder.Text.Trim();
             if (string.IsNullOrWhiteSpace(folder) || !System.IO.Directory.Exists(folder))
@@ -153,6 +155,7 @@ internal static class TabDuplicateFiles
             btnDelete.Enabled = false;
             lblStatus.Text = Strings.T("Đang quét, vui lòng đợi...", "Scanning, please wait...");
             grid.Rows.Clear();
+            BusyIndicator.Show();
 
             try
             {
@@ -167,13 +170,16 @@ internal static class TabDuplicateFiles
             }
             finally
             {
+                BusyIndicator.Hide();
                 if (!root.IsDisposed)
                 {
                     btnScan.Enabled = true;
                     btnDelete.Enabled = true;
                 }
             }
-        };
+        }
+
+        btnScan.Click += async (_, _) => await ScanDuplicatesAsync();
 
         btnOpenFolder.Click += (_, _) =>
         {
@@ -181,7 +187,7 @@ internal static class TabDuplicateFiles
             try { System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\""); } catch { }
         };
 
-        btnDelete.Click += (_, _) =>
+        btnDelete.Click += async (_, _) =>
         {
             var toDelete = new List<string>();
             foreach (DataGridViewRow row in grid.Rows)
@@ -198,16 +204,41 @@ internal static class TabDuplicateFiles
                 MessageBoxIcon.Warning);
             if (confirm != DialogResult.Yes) return;
 
-            var (deleted, freed, failed) = DuplicateFileFinderService.DeleteFiles(toDelete);
-            AppDataService.WriteLog("DuplicateFiles", "Delete", $"{deleted} files, {FormatSize(freed)} freed, {failed} failed");
+            btnDelete.Enabled = false;
+            btnScan.Enabled = false;
+            BusyIndicator.Show();
+            bool shouldRescan = false;
+            try
+            {
+                var (deleted, freed, failed) = await System.Threading.Tasks.Task.Run(() => DuplicateFileFinderService.DeleteFiles(toDelete));
+                if (root.IsDisposed) return;
 
-            MessageBox.Show(
-                Strings.T($"Đã xóa {deleted} file, giải phóng {FormatSize(freed)}. Thất bại: {failed}.", $"Deleted {deleted} files, freed {FormatSize(freed)}. Failed: {failed}."),
-                "Duplicate File Finder",
-                MessageBoxButtons.OK,
-                failed > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+                AppDataService.WriteLog("DuplicateFiles", "Delete", $"{deleted} files, {FormatSize(freed)} freed, {failed} failed");
+                MessageBox.Show(
+                    Strings.T($"Đã xóa {deleted} file, giải phóng {FormatSize(freed)}. Thất bại: {failed}.", $"Deleted {deleted} files, freed {FormatSize(freed)}. Failed: {failed}."),
+                    "Duplicate File Finder",
+                    MessageBoxButtons.OK,
+                    failed > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
 
-            btnScan.PerformClick();
+                shouldRescan = true;
+            }
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    MessageBox.Show(Strings.T($"Lỗi khi xóa file: {ex.Message}", $"Delete error: {ex.Message}"), "Duplicate File Finder", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                BusyIndicator.Hide();
+                if (!root.IsDisposed)
+                {
+                    btnDelete.Enabled = true;
+                    btnScan.Enabled = true;
+                }
+            }
+
+            if (shouldRescan && !root.IsDisposed)
+                await ScanDuplicatesAsync();
         };
 
         root.Controls.Add(card);
@@ -217,8 +248,9 @@ internal static class TabDuplicateFiles
 
         RequestScan = folder =>
         {
+            if (root.IsDisposed) return;
             txtFolder.Text = folder;
-            btnScan.PerformClick();
+            _ = ScanDuplicatesAsync();
         };
 
         return root;

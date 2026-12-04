@@ -104,17 +104,30 @@ internal static class TabFontManager
                 $"Found {fonts.Count} fonts, {dupCount} of which are safe-to-remove duplicates.");
         }
 
-        async void RefreshList()
+        async System.Threading.Tasks.Task RefreshListAsync()
         {
             btnScan.Enabled = false;
             lblStatus.Text = Strings.T("Đang quét font đã cài...", "Scanning installed fonts...");
-            fonts = await FontManagerService.ScanAsync();
-            if (root.IsDisposed) return;
-            PopulateGrid();
-            btnScan.Enabled = true;
+            BusyIndicator.Show();
+            try
+            {
+                fonts = await FontManagerService.ScanAsync();
+                if (root.IsDisposed) return;
+                PopulateGrid();
+            }
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    lblStatus.Text = Strings.T($"Lỗi khi quét: {ex.Message}", $"Scan error: {ex.Message}");
+            }
+            finally
+            {
+                BusyIndicator.Hide();
+                if (!root.IsDisposed) btnScan.Enabled = true;
+            }
         }
 
-        btnScan.Click += (_, _) => RefreshList();
+        btnScan.Click += async (_, _) => await RefreshListAsync();
         chkDuplicatesOnly.CheckedChanged += (_, _) => PopulateGrid();
 
         btnOpenFolder.Click += (_, _) =>
@@ -122,7 +135,7 @@ internal static class TabFontManager
             try { System.Diagnostics.Process.Start("explorer.exe", Environment.GetFolderPath(Environment.SpecialFolder.Fonts)); } catch { }
         };
 
-        btnRemove.Click += (_, _) =>
+        btnRemove.Click += async (_, _) =>
         {
             var toRemove = new List<FontEntry>();
             foreach (DataGridViewRow row in grid.Rows)
@@ -136,25 +149,53 @@ internal static class TabFontManager
                 "Font Manager", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
             if (confirm != DialogResult.Yes) return;
 
-            int done = 0, failed = 0;
-            foreach (var f in toRemove)
+            btnRemove.Enabled = false;
+            btnScan.Enabled = false;
+            BusyIndicator.Show();
+            bool shouldRefresh = false;
+            try
             {
-                if (FontManagerService.RemoveFont(f))
+                var (done, failed) = await System.Threading.Tasks.Task.Run(() =>
                 {
-                    done++;
-                    AppDataService.WriteLog("FontManager", "Remove", f.Name);
+                    int ok = 0, err = 0;
+                    foreach (var f in toRemove)
+                    {
+                        if (FontManagerService.RemoveFont(f))
+                        {
+                            ok++;
+                            AppDataService.WriteLog("FontManager", "Remove", f.Name);
+                        }
+                        else err++;
+                    }
+                    return (ok, err);
+                });
+                if (root.IsDisposed) return;
+
+                MessageBox.Show(
+                    Strings.T($"Đã xóa {done} font. Thất bại: {failed}.", $"Removed {done} fonts. Failed: {failed}."),
+                    "Font Manager", MessageBoxButtons.OK, failed > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+                shouldRefresh = true;
+            }
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    MessageBox.Show(Strings.T($"Lỗi khi xóa font: {ex.Message}", $"Error removing fonts: {ex.Message}"), "Font Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                BusyIndicator.Hide();
+                if (!root.IsDisposed)
+                {
+                    btnRemove.Enabled = true;
+                    btnScan.Enabled = true;
                 }
-                else failed++;
             }
 
-            MessageBox.Show(
-                Strings.T($"Đã xóa {done} font. Thất bại: {failed}.", $"Removed {done} fonts. Failed: {failed}."),
-                "Font Manager", MessageBoxButtons.OK, failed > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
-
-            RefreshList();
+            if (shouldRefresh && !root.IsDisposed)
+                await RefreshListAsync();
         };
 
-        RefreshList();
+        _ = RefreshListAsync();
 
         root.Controls.Add(card);
         root.Controls.Add(lblStatus);

@@ -93,7 +93,7 @@ internal static class TabBrowserCleaner
                 $"Found {items.Count} cleanable items — {FormatSize(total)} total.");
         }
 
-        async void RefreshList()
+        async System.Threading.Tasks.Task RefreshListAsync()
         {
             btnScan.Enabled = false;
             lblStatus.Text = Strings.T("Đang quét trình duyệt...", "Scanning browsers...");
@@ -101,14 +101,19 @@ internal static class TabBrowserCleaner
             try
             {
                 items = await BrowserCleanerService.ScanAsync();
+                if (root.IsDisposed) return;
+                PopulateGrid();
+            }
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    lblStatus.Text = Strings.T($"Lỗi khi quét: {ex.Message}", $"Scan error: {ex.Message}");
             }
             finally
             {
                 BusyIndicator.Hide();
+                if (!root.IsDisposed) btnScan.Enabled = true;
             }
-            if (root.IsDisposed) return;
-            PopulateGrid();
-            btnScan.Enabled = true;
         }
 
         List<BrowserCleanItem> CheckedItems()
@@ -120,7 +125,7 @@ internal static class TabBrowserCleaner
             return result;
         }
 
-        btnScan.Click += (_, _) => RefreshList();
+        btnScan.Click += async (_, _) => await RefreshListAsync();
 
         btnSelectAll.Click += (_, _) => { foreach (DataGridViewRow row in grid.Rows) row.Cells[0].Value = true; };
         btnDeselectAll.Click += (_, _) => { foreach (DataGridViewRow row in grid.Rows) row.Cells[0].Value = false; };
@@ -131,7 +136,7 @@ internal static class TabBrowserCleaner
                     row.Cells[0].Value = item.Category != BrowserCleanCategory.Cookies;
         };
 
-        btnClean.Click += (_, _) =>
+        btnClean.Click += async (_, _) =>
         {
             var selected = CheckedItems();
             if (selected.Count == 0) return;
@@ -148,20 +153,47 @@ internal static class TabBrowserCleaner
                 "Browser Cleaner", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
             if (confirm != DialogResult.Yes) return;
 
-            foreach (var procName in runningProcesses)
-                BrowserCleanerService.CloseBrowser(new[] { procName });
+            btnClean.Enabled = false;
+            btnScan.Enabled = false;
+            BusyIndicator.Show();
+            bool shouldRefresh = false;
+            try
+            {
+                var (freed, failed) = await System.Threading.Tasks.Task.Run(() =>
+                {
+                    foreach (var procName in runningProcesses)
+                        BrowserCleanerService.CloseBrowser(new[] { procName });
+                    return BrowserCleanerService.CleanItems(selected);
+                });
+                if (root.IsDisposed) return;
 
-            var (freed, failed) = BrowserCleanerService.CleanItems(selected);
-            AppDataService.WriteLog("BrowserCleaner", "Clean", $"{selected.Count} items, {FormatSize(freed)} freed, {failed} failed");
+                AppDataService.WriteLog("BrowserCleaner", "Clean", $"{selected.Count} items, {FormatSize(freed)} freed, {failed} failed");
+                MessageBox.Show(
+                    Strings.T($"Đã giải phóng {FormatSize(freed)}. Thất bại: {failed}.", $"Freed {FormatSize(freed)}. Failed: {failed}."),
+                    "Browser Cleaner", MessageBoxButtons.OK, failed > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
 
-            MessageBox.Show(
-                Strings.T($"Đã giải phóng {FormatSize(freed)}. Thất bại: {failed}.", $"Freed {FormatSize(freed)}. Failed: {failed}."),
-                "Browser Cleaner", MessageBoxButtons.OK, failed > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+                shouldRefresh = true;
+            }
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    MessageBox.Show(Strings.T($"Lỗi khi dọn: {ex.Message}", $"Clean error: {ex.Message}"), "Browser Cleaner", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                BusyIndicator.Hide();
+                if (!root.IsDisposed)
+                {
+                    btnClean.Enabled = true;
+                    btnScan.Enabled = true;
+                }
+            }
 
-            RefreshList();
+            if (shouldRefresh && !root.IsDisposed)
+                await RefreshListAsync();
         };
 
-        RefreshList();
+        _ = RefreshListAsync();
 
         root.Controls.Add(card);
         root.Controls.Add(lblStatus);

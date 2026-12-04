@@ -195,7 +195,8 @@ internal static class TabSystemInfo
 
             var list = await System.Threading.Tasks.Task.Run(SystemInfoService.GetProcessList);
             var mem = await System.Threading.Tasks.Task.Run(SystemInfoService.GetMemorySummary);
-            if (root.IsDisposed || myToken != memoryLoadToken) { StopBusy(); return; }
+            if (root.IsDisposed) return;
+            if (myToken != memoryLoadToken) return;
             StopBusy();
 
             procGrid.Rows.Clear();
@@ -228,15 +229,22 @@ internal static class TabSystemInfo
             if (cmbSelector.SelectedItem is not string sel) return;
             string letter = sel.Split(' ')[0];
             grid.Rows.Clear();
-            var info = new System.IO.DriveInfo(letter);
-            foreach (var r in SystemInfoService.GetDriveInfo(letter)) grid.Rows.Add(r.Name, r.Value);
-            if (info.IsReady)
+            try
             {
-                long totalMb = info.TotalSize / (1024 * 1024);
-                long freeMb = info.AvailableFreeSpace / (1024 * 1024);
-                SetSummary(totalMb, totalMb - freeMb, freeMb, "MB");
+                var info = new System.IO.DriveInfo(letter);
+                foreach (var r in SystemInfoService.GetDriveInfo(letter)) grid.Rows.Add(r.Name, r.Value);
+                if (info.IsReady)
+                {
+                    long totalMb = info.TotalSize / (1024 * 1024);
+                    long freeMb = info.AvailableFreeSpace / (1024 * 1024);
+                    SetSummary(totalMb, totalMb - freeMb, freeMb, "MB");
+                }
+                else summaryPanel.Visible = false;
             }
-            else summaryPanel.Visible = false;
+            catch
+            {
+                summaryPanel.Visible = false;
+            }
         }
 
         void ShowNetwork()

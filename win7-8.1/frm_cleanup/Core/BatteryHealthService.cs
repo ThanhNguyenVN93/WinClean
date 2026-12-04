@@ -33,12 +33,16 @@ public static class BatteryHealthService
             string name = "";
             int chargePercent = 0;
             using (var searcher = new ManagementObjectSearcher("SELECT Name, EstimatedChargeRemaining FROM Win32_Battery"))
+            using (var results = searcher.Get())
             {
-                foreach (ManagementObject mo in searcher.Get())
+                foreach (ManagementObject mo in results)
                 {
-                    name = mo["Name"]?.ToString() ?? "";
-                    chargePercent = mo["EstimatedChargeRemaining"] is null ? 0 : Convert.ToInt32(mo["EstimatedChargeRemaining"]);
-                    break;
+                    using (mo)
+                    {
+                        name = mo["Name"]?.ToString() ?? "";
+                        chargePercent = mo["EstimatedChargeRemaining"] is null ? 0 : Convert.ToInt32(mo["EstimatedChargeRemaining"]);
+                        break;
+                    }
                 }
             }
 
@@ -74,10 +78,14 @@ public static class BatteryHealthService
             var scope = new ManagementScope(ns);
             scope.Connect();
             using var searcher = new ManagementObjectSearcher(scope, new ObjectQuery($"SELECT {propertyName} FROM {className}"));
-            foreach (ManagementObject mo in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject mo in results)
             {
-                if (mo[propertyName] is not null)
-                    return Convert.ToUInt32(mo[propertyName]);
+                using (mo)
+                {
+                    if (mo[propertyName] is not null)
+                        return Convert.ToUInt32(mo[propertyName]);
+                }
             }
         }
         catch { /* một số laptop/driver không hỗ trợ class này - trả 0, UI tự báo "không rõ" */ }

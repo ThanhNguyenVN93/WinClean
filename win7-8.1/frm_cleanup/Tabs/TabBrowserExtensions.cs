@@ -84,7 +84,7 @@ internal static class TabBrowserExtensions
                 $"Found {items.Count} extensions — {FormatBytes(total)} total.");
         }
 
-        async void RefreshList()
+        async System.Threading.Tasks.Task RefreshListAsync()
         {
             btnScan.Enabled = false;
             lblStatus.Text = Strings.T("Đang quét extension...", "Scanning extensions...");
@@ -92,14 +92,19 @@ internal static class TabBrowserExtensions
             try
             {
                 items = await BrowserExtensionService.ScanAsync();
+                if (root.IsDisposed) return;
+                PopulateGrid();
+            }
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    lblStatus.Text = Strings.T($"Lỗi khi quét: {ex.Message}", $"Scan error: {ex.Message}");
             }
             finally
             {
                 BusyIndicator.Hide();
+                if (!root.IsDisposed) btnScan.Enabled = true;
             }
-            if (root.IsDisposed) return;
-            PopulateGrid();
-            btnScan.Enabled = true;
         }
 
         List<BrowserExtensionItem> CheckedItems()
@@ -111,7 +116,7 @@ internal static class TabBrowserExtensions
             return result;
         }
 
-        btnScan.Click += (_, _) => RefreshList();
+        btnScan.Click += async (_, _) => await RefreshListAsync();
 
         btnOpenFolder.Click += (_, _) =>
         {
@@ -119,7 +124,7 @@ internal static class TabBrowserExtensions
                 OpenFolderInExplorer(item.ExtensionDir);
         };
 
-        btnRemove.Click += (_, _) =>
+        btnRemove.Click += async (_, _) =>
         {
             var selected = CheckedItems();
             if (selected.Count == 0) return;
@@ -136,33 +141,55 @@ internal static class TabBrowserExtensions
                 "Browser Extensions", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
             if (confirm != DialogResult.Yes) return;
 
+            btnRemove.Enabled = false;
+            btnScan.Enabled = false;
             BusyIndicator.Show();
             int ok = 0, failed = 0;
+            bool shouldRefresh = false;
             try
             {
-                foreach (var procName in runningProcesses)
-                    BrowserCleanerService.CloseBrowser(new[] { procName });
-
-                foreach (var item in selected)
+                (ok, failed) = await System.Threading.Tasks.Task.Run(() =>
                 {
-                    if (BrowserExtensionService.Remove(item)) ok++;
-                    else failed++;
-                }
+                    foreach (var procName in runningProcesses)
+                        BrowserCleanerService.CloseBrowser(new[] { procName });
+
+                    int removed = 0, err = 0;
+                    foreach (var item in selected)
+                    {
+                        if (BrowserExtensionService.Remove(item)) removed++;
+                        else err++;
+                    }
+                    return (removed, err);
+                });
+                if (root.IsDisposed) return;
+
+                AppDataService.WriteLog("BrowserExtensions", "Remove", $"{ok} đã gỡ, {failed} thất bại");
+                MessageBox.Show(
+                    Strings.T($"Đã gỡ {ok} extension. Thất bại: {failed}.", $"Removed {ok} extensions. Failed: {failed}."),
+                    "Browser Extensions", MessageBoxButtons.OK, failed > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+
+                shouldRefresh = true;
+            }
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    MessageBox.Show(Strings.T($"Lỗi khi gỡ extension: {ex.Message}", $"Removal error: {ex.Message}"), "Browser Extensions", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
                 BusyIndicator.Hide();
+                if (!root.IsDisposed)
+                {
+                    btnRemove.Enabled = true;
+                    btnScan.Enabled = true;
+                }
             }
 
-            AppDataService.WriteLog("BrowserExtensions", "Remove", $"{ok} đã gỡ, {failed} thất bại");
-            MessageBox.Show(
-                Strings.T($"Đã gỡ {ok} extension. Thất bại: {failed}.", $"Removed {ok} extensions. Failed: {failed}."),
-                "Browser Extensions", MessageBoxButtons.OK, failed > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
-
-            RefreshList();
+            if (shouldRefresh && !root.IsDisposed)
+                await RefreshListAsync();
         };
 
-        RefreshList();
+        _ = RefreshListAsync();
 
         root.Controls.Add(card);
         root.Controls.Add(lblStatus);

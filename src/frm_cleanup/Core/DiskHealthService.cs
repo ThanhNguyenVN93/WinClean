@@ -55,21 +55,25 @@ public static class DiskHealthService
             using var searcher = new ManagementObjectSearcher(scope,
                 new ObjectQuery("SELECT DeviceId, FriendlyName, SerialNumber, MediaType, BusType, Size, HealthStatus FROM MSFT_PhysicalDisk"));
 
-            foreach (ManagementObject disk in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject disk in results)
             {
-                var item = new DiskHealthItem
+                using (disk)
                 {
-                    Index = Convert.ToUInt32(disk["DeviceId"]),
-                    FriendlyName = disk["FriendlyName"]?.ToString() ?? "",
-                    SerialNumber = disk["SerialNumber"]?.ToString()?.Trim() ?? "",
-                    MediaType = MediaTypeToString(Convert.ToUInt16(disk["MediaType"] ?? (ushort)0)),
-                    BusType = BusTypeToString(Convert.ToUInt16(disk["BusType"] ?? (ushort)0)),
-                    SizeBytes = disk["Size"] is null ? 0 : Convert.ToInt64(disk["Size"]),
-                    Status = HealthStatusFromWmi(Convert.ToUInt16(disk["HealthStatus"] ?? (ushort)5)),
-                    Source = "WMI",
-                };
+                    var item = new DiskHealthItem
+                    {
+                        Index = Convert.ToUInt32(disk["DeviceId"]),
+                        FriendlyName = disk["FriendlyName"]?.ToString() ?? "",
+                        SerialNumber = disk["SerialNumber"]?.ToString()?.Trim() ?? "",
+                        MediaType = MediaTypeToString(Convert.ToUInt16(disk["MediaType"] ?? (ushort)0)),
+                        BusType = BusTypeToString(Convert.ToUInt16(disk["BusType"] ?? (ushort)0)),
+                        SizeBytes = disk["Size"] is null ? 0 : Convert.ToInt64(disk["Size"]),
+                        Status = HealthStatusFromWmi(Convert.ToUInt16(disk["HealthStatus"] ?? (ushort)5)),
+                        Source = "WMI",
+                    };
 
-                items.Add(item);
+                    items.Add(item);
+                }
             }
         }
         catch
@@ -130,8 +134,14 @@ public static class DiskHealthService
             };
             using var p = Process.Start(psi);
             if (p == null) return;
+            var errTask = p.StandardError.ReadToEndAsync();
             string stdout = p.StandardOutput.ReadToEnd();
-            p.WaitForExit(15000);
+            if (!p.WaitForExit(15000))
+            {
+                try { p.Kill(); } catch { }
+                return;
+            }
+            _ = errTask.GetAwaiter().GetResult();
             if (string.IsNullOrWhiteSpace(stdout)) return;
 
             using var doc = JsonDocument.Parse(stdout);
@@ -143,7 +153,13 @@ public static class DiskHealthService
             foreach (var el in elements)
             {
                 if (!el.TryGetProperty("DeviceId", out var deviceIdProp)) continue;
-                if (!uint.TryParse(deviceIdProp.GetString(), out uint deviceId)) continue;
+                uint deviceId;
+                if (deviceIdProp.ValueKind == JsonValueKind.Number && deviceIdProp.TryGetUInt32(out var numId))
+                    deviceId = numId;
+                else if (deviceIdProp.ValueKind == JsonValueKind.String && uint.TryParse(deviceIdProp.GetString(), out var strId))
+                    deviceId = strId;
+                else
+                    continue;
 
                 var item = items.FirstOrDefault(i => i.Index == deviceId);
                 if (item == null) continue;

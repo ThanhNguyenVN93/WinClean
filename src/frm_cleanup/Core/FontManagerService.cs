@@ -111,27 +111,26 @@ public static class FontManagerService
     public static bool RemoveFont(FontEntry entry)
     {
         if (entry.IsProtected) return false;
-        bool ok = true;
+        try
+        {
+            // Delete the font file first so active GDI/DirectWrite locks don't leave an orphaned file after registry removal.
+            if (File.Exists(entry.FilePath)) File.Delete(entry.FilePath);
+        }
+        catch
+        {
+            return false;
+        }
+
         try
         {
             using var baseKey = RegistryKey.OpenBaseKey(entry.Hive, RegistryView.Default);
             using var fontsKey = baseKey.OpenSubKey(FontsSubKey, true);
             fontsKey?.DeleteValue(entry.ValueName, false);
+            return true;
         }
         catch
         {
-            ok = false;
+            return false;
         }
-
-        try
-        {
-            if (File.Exists(entry.FilePath)) File.Delete(entry.FilePath);
-        }
-        catch
-        {
-            ok = false;
-        }
-
-        return ok;
     }
 }

@@ -102,17 +102,21 @@ public static class PrivacyManagerService
 
     private static string FriendlyAppName(string rawId)
     {
+        // NonPackaged exe path (delimited by '#' or '\') -> extract file name before checking '_'
+        if (rawId.Contains('\\') || rawId.Contains('#'))
+        {
+            string path = rawId.Replace('#', '\\');
+            try
+            {
+                string file = System.IO.Path.GetFileName(path);
+                return string.IsNullOrWhiteSpace(file) ? rawId : file;
+            }
+            catch { return rawId; }
+        }
+
         // App package id kiểu "Microsoft.WindowsCamera_8wekyb3d8bbwe" -> lấy phần trước dấu "_"
         int underscoreIdx = rawId.IndexOf('_');
         string name = underscoreIdx > 0 ? rawId[..underscoreIdx] : rawId;
-
-        // NonPackaged exe path -> chỉ lấy tên file
-        if (name.Contains('\\') || name.Contains('#'))
-        {
-            name = name.Replace('#', '\\');
-            try { name = System.IO.Path.GetFileName(name); } catch { }
-        }
-
         return string.IsNullOrWhiteSpace(name) ? rawId : name;
     }
 
@@ -122,15 +126,13 @@ public static class PrivacyManagerService
         {
             using var root = Registry.CurrentUser.OpenSubKey(ConsentStoreRoot, writable: true);
             using var capKey = root?.OpenSubKey(entry.Capability, writable: true);
-            RegistryKey? appKey = entry.IsNonPackaged
-                ? capKey?.OpenSubKey("NonPackaged", writable: true)?.OpenSubKey(entry.AppId, writable: true)
+            using var nonPackagedKey = entry.IsNonPackaged ? capKey?.OpenSubKey("NonPackaged", writable: true) : null;
+            using var appKey = entry.IsNonPackaged
+                ? nonPackagedKey?.OpenSubKey(entry.AppId, writable: true)
                 : capKey?.OpenSubKey(entry.AppId, writable: true);
 
             if (appKey == null) return false;
-            using (appKey)
-            {
-                appKey.SetValue("Value", allow ? "Allow" : "Deny", RegistryValueKind.String);
-            }
+            appKey.SetValue("Value", allow ? "Allow" : "Deny", RegistryValueKind.String);
             return true;
         }
         catch { return false; }
@@ -138,9 +140,19 @@ public static class PrivacyManagerService
 
     public static void OpenPrivacySettings(string capabilityKey)
     {
+        string page = capabilityKey.ToLowerInvariant() switch
+        {
+            "usernotificationlistener" => "notifications",
+            "appointments" => "calendar",
+            "documentslibrary" => "documents",
+            "pictureslibrary" => "pictures",
+            "videoslibrary" => "videos",
+            "bluetoothsync" => "radios",
+            var k => k,
+        };
         try
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo($"ms-settings:privacy-{capabilityKey.ToLowerInvariant()}")
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo($"ms-settings:privacy-{page}")
             {
                 UseShellExecute = true,
             });

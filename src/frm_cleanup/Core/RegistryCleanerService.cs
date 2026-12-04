@@ -30,6 +30,7 @@ public sealed class RegistryIssue
     public string? ValueName { get; init; }
     public string ValueData { get; init; } = "";
     public string Reason { get; init; } = "";
+    public RegistryView View { get; init; } = RegistryView.Default;
     public bool IsSelected { get; set; } = true;
 
     public string KeyPath => $"{Hive}\\{SubKeyPath}";
@@ -127,23 +128,26 @@ public static class RegistryCleanerService
             {
                 ct.ThrowIfCancellationRequested();
                 progress?.Report("Scanning App Paths...");
-                ScanAppPaths(RegistryHive.LocalMachine, "HKLM", issues, ct);
-                ScanAppPaths(RegistryHive.CurrentUser, "HKCU", issues, ct);
+                foreach (var view in GetViewsForHive(RegistryHive.LocalMachine))
+                    ScanAppPaths(RegistryHive.LocalMachine, "HKLM", view, issues, ct);
+                ScanAppPaths(RegistryHive.CurrentUser, "HKCU", RegistryView.Default, issues, ct);
             }
 
             if (sectionSet.Contains(RegistrySection.SharedDlls))
             {
                 ct.ThrowIfCancellationRequested();
                 progress?.Report("Scanning Shared DLLs...");
-                ScanSharedDlls(issues, ct);
+                foreach (var view in GetViewsForHive(RegistryHive.LocalMachine))
+                    ScanSharedDlls(view, issues, ct);
             }
 
             if (sectionSet.Contains(RegistrySection.UnusedSoftware))
             {
                 ct.ThrowIfCancellationRequested();
                 progress?.Report("Scanning Unused Software...");
-                ScanUninstallKeys(RegistryHive.LocalMachine, "HKLM", issues, ct);
-                ScanUninstallKeys(RegistryHive.CurrentUser, "HKCU", issues, ct);
+                foreach (var view in GetViewsForHive(RegistryHive.LocalMachine))
+                    ScanUninstallKeys(RegistryHive.LocalMachine, "HKLM", view, issues, ct);
+                ScanUninstallKeys(RegistryHive.CurrentUser, "HKCU", RegistryView.Default, issues, ct);
             }
 
             if (sectionSet.Contains(RegistrySection.FileExtensions))
@@ -255,12 +259,25 @@ public static class RegistryCleanerService
         }
     }
 
-    private static void ScanAppPaths(RegistryHive hive, string hiveName, List<RegistryIssue> issues, CancellationToken ct)
+    private static IEnumerable<RegistryView> GetViewsForHive(RegistryHive hive)
+    {
+        if (hive == RegistryHive.LocalMachine && Environment.Is64BitOperatingSystem)
+        {
+            yield return RegistryView.Registry64;
+            yield return RegistryView.Registry32;
+        }
+        else
+        {
+            yield return RegistryView.Default;
+        }
+    }
+
+    private static void ScanAppPaths(RegistryHive hive, string hiveName, RegistryView view, List<RegistryIssue> issues, CancellationToken ct)
     {
         const string basePath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths";
         try
         {
-            using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Default);
+            using var baseKey = RegistryKey.OpenBaseKey(hive, view);
             using var root = baseKey.OpenSubKey(basePath, false);
             if (root == null) return;
 
@@ -283,6 +300,7 @@ public static class RegistryCleanerService
                             Section = RegistrySection.AppPaths,
                             SectionName = "Software Locations",
                             Hive = hiveName,
+                            View = view,
                             SubKeyPath = $"{basePath}\\{subName}",
                             ValueName = null,
                             ValueData = rawVal,
@@ -300,12 +318,12 @@ public static class RegistryCleanerService
         }
     }
 
-    private static void ScanSharedDlls(List<RegistryIssue> issues, CancellationToken ct)
+    private static void ScanSharedDlls(RegistryView view, List<RegistryIssue> issues, CancellationToken ct)
     {
         const string basePath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\SharedDLLs";
         try
         {
-            using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Default);
+            using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
             using var key = baseKey.OpenSubKey(basePath, false);
             if (key == null) return;
 
@@ -321,6 +339,7 @@ public static class RegistryCleanerService
                         Section = RegistrySection.SharedDlls,
                         SectionName = "Shared Programs",
                         Hive = "HKLM",
+                        View = view,
                         SubKeyPath = basePath,
                         ValueName = valueName,
                         ValueData = key.GetValue(valueName)?.ToString() ?? "",
@@ -334,12 +353,12 @@ public static class RegistryCleanerService
         }
     }
 
-    private static void ScanUninstallKeys(RegistryHive hive, string hiveName, List<RegistryIssue> issues, CancellationToken ct)
+    private static void ScanUninstallKeys(RegistryHive hive, string hiveName, RegistryView view, List<RegistryIssue> issues, CancellationToken ct)
     {
         const string basePath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
         try
         {
-            using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Default);
+            using var baseKey = RegistryKey.OpenBaseKey(hive, view);
             using var root = baseKey.OpenSubKey(basePath, false);
             if (root == null) return;
 
@@ -377,6 +396,7 @@ public static class RegistryCleanerService
                                 Section = RegistrySection.UnusedSoftware,
                                 SectionName = "Unused Software",
                                 Hive = hiveName,
+                                View = view,
                                 SubKeyPath = $"{basePath}\\{subName}",
                                 ValueName = null,
                                 ValueData = displayName,
@@ -551,8 +571,20 @@ public static class RegistryCleanerService
 
             var uniqueKeys = list
                 .Where(i => !string.IsNullOrWhiteSpace(i.SubKeyPath))
-                .Select(i => $"{MapHiveForRegExe(i.Hive)}\\{i.SubKeyPath}")
-                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(i =>
+                {
+                    string subPath = i.SubKeyPath;
+                    var exportView = i.View;
+                    if (i.View == RegistryView.Registry32 &&
+                        i.Hive.Equals("HKLM", StringComparison.OrdinalIgnoreCase) &&
+                        subPath.StartsWith(@"SOFTWARE\", StringComparison.OrdinalIgnoreCase))
+                    {
+                        subPath = @"SOFTWARE\Wow6432Node\" + subPath.Substring(@"SOFTWARE\".Length);
+                        exportView = Environment.Is64BitOperatingSystem ? RegistryView.Registry64 : RegistryView.Default;
+                    }
+                    return (Key: $"{MapHiveForRegExe(i.Hive)}\\{subPath}", View: exportView);
+                })
+                .Distinct()
                 .ToList();
 
             if (uniqueKeys.Count == 0) return null;
@@ -562,7 +594,7 @@ public static class RegistryCleanerService
             sb.AppendLine();
             bool exportedAny = false;
 
-            foreach (var regKey in uniqueKeys)
+            foreach (var (regKey, view) in uniqueKeys)
             {
                 string tempFile = Path.GetTempFileName();
                 try
@@ -576,6 +608,8 @@ public static class RegistryCleanerService
                     psi.ArgumentList.Add(regKey);
                     psi.ArgumentList.Add(tempFile);
                     psi.ArgumentList.Add("/y");
+                    if (view == RegistryView.Registry32) psi.ArgumentList.Add("/reg:32");
+                    else if (view == RegistryView.Registry64 && Environment.Is64BitOperatingSystem) psi.ArgumentList.Add("/reg:64");
 
                     using var proc = Process.Start(psi);
                     if (proc is null || !proc.WaitForExit(5000))
@@ -652,7 +686,7 @@ public static class RegistryCleanerService
                 ct.ThrowIfCancellationRequested();
                 try
                 {
-                    using var baseKey = OpenBaseKey(issue.Hive);
+                    using var baseKey = OpenBaseKey(issue.Hive, issue.View);
                     if (issue.ValueName is null)
                     {
                         if (string.IsNullOrWhiteSpace(issue.SubKeyPath))
@@ -717,6 +751,8 @@ public static class RegistryCleanerService
             };
             psi.ArgumentList.Add("import");
             psi.ArgumentList.Add(regFilePath);
+            if (Environment.Is64BitOperatingSystem)
+                psi.ArgumentList.Add("/reg:64");
 
             using var proc = Process.Start(psi);
             if (proc is null || !proc.WaitForExit(10000))
@@ -735,11 +771,11 @@ public static class RegistryCleanerService
     public static Task<bool> ImportBackupFileAsync(string regFilePath) =>
         Task.Run(() => ImportBackupFile(regFilePath));
 
-    private static RegistryKey OpenBaseKey(string hive) => hive.ToUpperInvariant() switch
+    private static RegistryKey OpenBaseKey(string hive, RegistryView view = RegistryView.Default) => hive.ToUpperInvariant() switch
     {
-        "HKCU" => RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Default),
-        "HKLM" => RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Default),
-        "HKCR" => RegistryKey.OpenBaseKey(RegistryHive.ClassesRoot, RegistryView.Default),
+        "HKCU" => RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, view),
+        "HKLM" => RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view),
+        "HKCR" => RegistryKey.OpenBaseKey(RegistryHive.ClassesRoot, view),
         _ => throw new ArgumentException($"Unsupported hive: {hive}")
     };
 

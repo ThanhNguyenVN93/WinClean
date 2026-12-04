@@ -52,8 +52,15 @@ public static class SystemToolsService
                         try
                         {
                             dynamic shortcut = ((dynamic)shell).CreateShortcut(lnk);
-                            string target = shortcut.TargetPath as string ?? "";
-                            if (Marshal.IsComObject(shortcut)) Marshal.ReleaseComObject(shortcut);
+                            string target = "";
+                            try
+                            {
+                                target = shortcut.TargetPath as string ?? "";
+                            }
+                            finally
+                            {
+                                if (Marshal.IsComObject(shortcut)) Marshal.ReleaseComObject(shortcut);
+                            }
 
                             if (string.IsNullOrWhiteSpace(target)) continue;
                             string expanded = Environment.ExpandEnvironmentVariables(target.Trim());
@@ -123,8 +130,14 @@ public static class SystemToolsService
                 };
                 using var proc = Process.Start(psi);
                 if (proc == null) return (false, "Cannot start ipconfig.exe");
+                var errTask = proc.StandardError.ReadToEndAsync();
                 string output = proc.StandardOutput.ReadToEnd();
-                proc.WaitForExit(5000);
+                if (!proc.WaitForExit(5000))
+                {
+                    try { proc.Kill(); } catch { }
+                    return (false, "ipconfig.exe timed out");
+                }
+                _ = errTask.GetAwaiter().GetResult();
                 return (proc.ExitCode == 0, output.Trim());
             }
             catch (Exception ex)
@@ -147,8 +160,14 @@ public static class SystemToolsService
             };
             using var proc = Process.Start(psi);
             if (proc == null) return (false, "Cannot start netsh.exe");
-            string output = proc.StandardOutput.ReadToEnd() + proc.StandardError.ReadToEnd();
-            proc.WaitForExit(10000);
+            var errTask = proc.StandardError.ReadToEndAsync();
+            string stdout = proc.StandardOutput.ReadToEnd();
+            if (!proc.WaitForExit(10000))
+            {
+                try { proc.Kill(); } catch { }
+                return (false, "netsh.exe timed out");
+            }
+            string output = stdout + errTask.GetAwaiter().GetResult();
             return (proc.ExitCode == 0, output.Trim());
         }
         catch (Exception ex)

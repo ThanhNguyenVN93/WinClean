@@ -47,6 +47,7 @@ public static class HostsFileService
 
             var parts = body.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length < 2) continue; // dòng comment thường (không phải entry hosts đã tắt)
+            if (!System.Net.IPAddress.TryParse(parts[0], out _)) continue;
 
             entries.Add(new HostsEntry
             {
@@ -176,8 +177,9 @@ public static class HostsFileService
         foreach (var line in originalContent.Split('\n'))
         {
             string trimmed = line.TrimEnd('\r').Trim();
-            bool looksLikeEntry = trimmed.TrimStart('#').Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length >= 2
-                && !trimmed.TrimStart('#').Trim().StartsWith("#");
+            string candidate = trimmed.StartsWith("#") ? trimmed.TrimStart('#').Trim() : trimmed;
+            var parts = candidate.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            bool looksLikeEntry = parts.Length >= 2 && System.Net.IPAddress.TryParse(parts[0], out _);
             if (!looksLikeEntry) headerLines.Add(line.TrimEnd('\r'));
         }
 

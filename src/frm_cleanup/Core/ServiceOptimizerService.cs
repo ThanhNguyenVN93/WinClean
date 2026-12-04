@@ -149,12 +149,14 @@ public static class ServiceOptimizerService
             {
                 CreateNoWindow = true,
                 UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
             };
             using var proc = Process.Start(psi);
             if (proc == null) return false;
-            proc.WaitForExit(5000);
+            if (!proc.WaitForExit(5000))
+            {
+                try { proc.Kill(); } catch { }
+                return false;
+            }
             return proc.ExitCode == 0;
         }
         catch

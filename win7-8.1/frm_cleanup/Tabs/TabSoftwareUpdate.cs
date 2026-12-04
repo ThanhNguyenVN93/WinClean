@@ -149,6 +149,16 @@ internal static class TabSoftwareUpdate
             btnUpdateSelected.Enabled = items.Count > 0;
         }
 
+        void SafeAppendLog(string line)
+        {
+            if (root.IsDisposed) return;
+            try { root.BeginInvoke(() => { if (!root.IsDisposed) AppendLog(line); }); }
+            catch (ObjectDisposedException) { }
+            catch (InvalidOperationException) { }
+        }
+
+        root.Disposed += (_, _) => { cts?.Cancel(); cts?.Dispose(); cts = null; };
+
         btnScan.Click += async (_, _) =>
         {
             btnScan.Enabled = false;
@@ -156,13 +166,15 @@ internal static class TabSoftwareUpdate
             btnStop.Enabled = true;
             grid.Rows.Clear();
             txtLog.Clear();
-            cts = new CancellationTokenSource();
+            cts?.Cancel();
+            cts?.Dispose();
+            var myCts = new CancellationTokenSource();
+            cts = myCts;
             StartBusy(Strings.T("⏳ Đang quét bản cập nhật...", "⏳ Scanning for updates..."));
 
             try
             {
-                var results = await Task.Run(() => SoftwareUpdateService.ScanUpgrades(
-                    line => { if (!root.IsDisposed) root.BeginInvoke(() => AppendLog(line)); }, cts.Token, chkIncludeBeta.Checked));
+                var results = await Task.Run(() => SoftwareUpdateService.ScanUpgrades(SafeAppendLog, myCts.Token, chkIncludeBeta.Checked));
                 if (root.IsDisposed) return;
 
                 PopulateGrid(results);
@@ -170,6 +182,11 @@ internal static class TabSoftwareUpdate
                 AppendLog(results.Count == 0
                     ? Strings.T("Không có bản cập nhật nào.", "No updates available.")
                     : Strings.T($"Tìm thấy {results.Count} phần mềm có bản cập nhật.", $"Found {results.Count} app(s) with updates."));
+            }
+            catch (OperationCanceledException)
+            {
+                if (!root.IsDisposed)
+                    AppendLog(Strings.T("Đã hủy quét.", "Scan cancelled."));
             }
             catch (Exception ex)
             {
@@ -181,9 +198,12 @@ internal static class TabSoftwareUpdate
                 if (!root.IsDisposed)
                 {
                     btnScan.Enabled = true;
+                    btnUpdateSelected.Enabled = grid.Rows.Count > 0;
                     btnStop.Enabled = false;
                     StopBusy();
                 }
+                if (cts == myCts) cts = null;
+                myCts.Dispose();
             }
         };
 
@@ -208,33 +228,49 @@ internal static class TabSoftwareUpdate
             btnScan.Enabled = false;
             btnUpdateSelected.Enabled = false;
             btnStop.Enabled = true;
-            cts = new CancellationTokenSource();
+            cts?.Cancel();
+            cts?.Dispose();
+            var myCts = new CancellationTokenSource();
+            cts = myCts;
             StartBusy(Strings.T("⏳ Đang cập nhật...", "⏳ Updating..."));
 
-            foreach (var row in rows)
+            try
             {
-                if (cts.IsCancellationRequested) break;
-                var u = (SoftwareUpdateInfo)row.Tag!;
-                row.Cells[4].Value = Strings.T("Đang cập nhật...", "Updating...");
-                AppendLog($"=== winget upgrade --id {u.Id} ===");
+                foreach (var row in rows)
+                {
+                    if (myCts.IsCancellationRequested) break;
+                    var u = (SoftwareUpdateInfo)row.Tag!;
+                    row.Cells[5].Value = Strings.T("Đang cập nhật...", "Updating...");
+                    AppendLog($"=== winget upgrade --id {u.Id} ===");
 
-                var upgradeResult = await Task.Run(() => SoftwareUpdateService.UpgradePackage(
-                    u.Id, u.Version, line => { if (!root.IsDisposed) root.BeginInvoke(() => AppendLog(line)); }, cts.Token));
+                    var upgradeResult = await Task.Run(() => SoftwareUpdateService.UpgradePackage(
+                        u.Id, u.Version, SafeAppendLog, myCts.Token));
 
-                if (root.IsDisposed) return;
+                    if (root.IsDisposed) return;
 
-                string status = upgradeResult.Success
-                    ? (upgradeResult.RebootRequired ? Strings.T("Đã cập nhật (cần khởi động lại)", "Updated (restart required)") : Strings.T("Đã cập nhật", "Updated"))
-                    : Strings.T("Lỗi", "Error");
-                row.Cells[4].Value = status;
-                AppDataService.WriteLog("SoftwareUpdate", "UpgradePackage", $"{u.Id} success={upgradeResult.Success} reboot={upgradeResult.RebootRequired}");
+                    string status = upgradeResult.Success
+                        ? (upgradeResult.RebootRequired ? Strings.T("Đã cập nhật (cần khởi động lại)", "Updated (restart required)") : Strings.T("Đã cập nhật", "Updated"))
+                        : Strings.T("Lỗi", "Error");
+                    row.Cells[5].Value = status;
+                    AppDataService.WriteLog("SoftwareUpdate", "UpgradePackage", $"{u.Id} success={upgradeResult.Success} reboot={upgradeResult.RebootRequired}");
+                }
             }
-
-            if (!root.IsDisposed)
+            catch (Exception ex)
             {
-                btnScan.Enabled = true;
-                btnStop.Enabled = false;
-                StopBusy();
+                if (!root.IsDisposed)
+                    MessageBox.Show(Strings.T($"Lỗi khi cập nhật: {ex.Message}", $"Error updating: {ex.Message}"), "Software Update", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                if (!root.IsDisposed)
+                {
+                    btnScan.Enabled = true;
+                    btnUpdateSelected.Enabled = grid.Rows.Count > 0;
+                    btnStop.Enabled = false;
+                    StopBusy();
+                }
+                if (cts == myCts) cts = null;
+                myCts.Dispose();
             }
         };
 

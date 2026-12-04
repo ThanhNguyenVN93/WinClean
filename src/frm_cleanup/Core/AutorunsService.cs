@@ -111,7 +111,11 @@ public static class AutorunsService
 
             foreach (var controller in ServiceController.GetServices())
             {
-                if (controller.StartType != ServiceStartMode.Automatic) continue;
+                if (controller.StartType != ServiceStartMode.Automatic)
+                {
+                    controller.Dispose();
+                    continue;
+                }
 
                 string imagePath = "";
                 try
@@ -127,7 +131,11 @@ public static class AutorunsService
                 // Chỉ liệt kê service không ký Microsoft — tab Tối ưu Dịch vụ đã quản lý toàn bộ service rồi,
                 // ở đây chỉ tập trung "phần mềm lạ" tự khởi động cùng Windows.
                 bool looksMicrosoft = signPublisher.Contains("Microsoft", StringComparison.OrdinalIgnoreCase);
-                if (signed == true && looksMicrosoft) continue;
+                if (signed == true && looksMicrosoft)
+                {
+                    controller.Dispose();
+                    continue;
+                }
 
                 result.Add(new AutorunEntry
                 {
@@ -149,17 +157,15 @@ public static class AutorunsService
     private static string ExtractExePath(string command)
     {
         if (string.IsNullOrWhiteSpace(command)) return "";
-        command = command.Trim().TrimStart('"');
-        command = command.Replace("\\??\\", "");
-        if (command.StartsWith("\"") || command.Contains('"'))
+        command = command.Trim().Replace("\\??\\", "");
+        if (command.StartsWith("\""))
         {
-            int start = command.IndexOf('"');
-            int end = command.IndexOf('"', start + 1);
-            if (start >= 0 && end > start) return command[(start + 1)..end];
+            int end = command.IndexOf('"', 1);
+            if (end > 1) return command[1..end];
         }
-        int space = command.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
-        if (space > 0) return command[..(space + 4)].Trim('"');
-        return command;
+        int exeIdx = command.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+        if (exeIdx > 0) return command[..(exeIdx + 4)].Trim('"');
+        return command.Trim('"');
     }
 
     private static (bool? Signed, string Publisher) GetSignatureInfo(string exePath)

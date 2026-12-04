@@ -29,20 +29,24 @@ public static class WindowsUpdateService
         try
         {
             using var searcher = new ManagementObjectSearcher("SELECT HotFixID, Description, InstalledOn, InstalledBy, Caption FROM Win32_QuickFixEngineering");
-            foreach (ManagementObject mo in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject mo in results)
             {
-                DateTime installedOn = DateTime.MinValue;
-                var raw = mo["InstalledOn"]?.ToString();
-                if (!string.IsNullOrEmpty(raw)) DateTime.TryParse(raw, out installedOn);
-
-                list.Add(new UpdateHistoryItem
+                using (mo)
                 {
-                    KbId = mo["HotFixID"]?.ToString() ?? "",
-                    Description = mo["Description"]?.ToString() ?? "",
-                    InstalledOn = installedOn,
-                    InstalledBy = mo["InstalledBy"]?.ToString() ?? "",
-                    SupportUrl = mo["Caption"]?.ToString() ?? "",
-                });
+                    DateTime installedOn = DateTime.MinValue;
+                    var raw = mo["InstalledOn"]?.ToString();
+                    if (!string.IsNullOrEmpty(raw)) DateTime.TryParse(raw, out installedOn);
+
+                    list.Add(new UpdateHistoryItem
+                    {
+                        KbId = mo["HotFixID"]?.ToString() ?? "",
+                        Description = mo["Description"]?.ToString() ?? "",
+                        InstalledOn = installedOn,
+                        InstalledBy = mo["InstalledBy"]?.ToString() ?? "",
+                        SupportUrl = mo["Caption"]?.ToString() ?? "",
+                    });
+                }
             }
         }
         catch { }
@@ -80,10 +84,11 @@ public static class WindowsUpdateService
     {
         try
         {
-            var expiry = DateTime.Now.AddDays(days);
+            var nowUtc = DateTime.UtcNow;
+            var expiryUtc = nowUtc.AddDays(days);
             using var uxKey = Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", writable: true);
-            uxKey?.SetValue("PauseUpdatesExpiryTime", expiry.ToString("yyyy-MM-ddTHH:mm:ssZ"), RegistryValueKind.String);
-            uxKey?.SetValue("PauseUpdatesStartTime", DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ssZ"), RegistryValueKind.String);
+            uxKey?.SetValue("PauseUpdatesExpiryTime", expiryUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"), RegistryValueKind.String);
+            uxKey?.SetValue("PauseUpdatesStartTime", nowUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"), RegistryValueKind.String);
 
             using var auKey = Registry.LocalMachine.CreateSubKey(AuKeyPath, writable: true);
             auKey?.SetValue("NoAutoUpdate", 1, RegistryValueKind.DWord);
@@ -128,6 +133,9 @@ public static class WindowsUpdateService
         return Task.Run(() =>
         {
             string numeric = kbId.TrimStart('K', 'B', 'k', 'b');
+            if (string.IsNullOrEmpty(numeric) || !numeric.All(char.IsDigit))
+                return (KbUninstallOutcome.Failed, -1);
+
             try
             {
                 using var proc = Process.Start(new ProcessStartInfo("wusa.exe")
@@ -136,8 +144,13 @@ public static class WindowsUpdateService
                     UseShellExecute = false,
                     CreateNoWindow = true,
                 });
-                proc?.WaitForExit(120000);
-                int exitCode = proc?.ExitCode ?? -1;
+                if (proc == null) return (KbUninstallOutcome.Failed, -1);
+                if (!proc.WaitForExit(120000))
+                {
+                    try { proc.Kill(); } catch { }
+                    return (KbUninstallOutcome.Failed, -1);
+                }
+                int exitCode = proc.ExitCode;
 
                 var outcome = exitCode switch
                 {
@@ -166,11 +179,14 @@ public static class WindowsUpdateService
                     Arguments = "-NoProfile -WindowStyle Hidden -Command \"(New-Object -ComObject Microsoft.Update.AutoUpdate).DetectNow()\"",
                     UseShellExecute = false,
                     CreateNoWindow = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
                 });
-                proc?.WaitForExit(15000);
-                return proc != null && proc.ExitCode == 0 ? "ok" : "error";
+                if (proc == null) return "error";
+                if (!proc.WaitForExit(15000))
+                {
+                    try { proc.Kill(); } catch { }
+                    return "timeout";
+                }
+                return proc.ExitCode == 0 ? "ok" : "error";
             }
             catch (Exception ex)
             {

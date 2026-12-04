@@ -18,6 +18,7 @@ internal static class TabEmptyFolderFinder
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
         var lastResults = new List<EmptyFolderInfo>();
         CancellationTokenSource? cts = null;
+        root.Disposed += (_, _) => { try { cts?.Cancel(); cts?.Dispose(); cts = null; } catch { } };
 
         var lblStatus = new Label
         {
@@ -125,36 +126,49 @@ internal static class TabEmptyFolderFinder
             btnDeleteSelected.Enabled = false;
             grid.Rows.Clear();
             lblResult.Text = Strings.T("Đang quét...", "Scanning...");
-            cts = new CancellationTokenSource();
+            cts?.Cancel();
+            cts?.Dispose();
+            var myCts = new CancellationTokenSource();
+            cts = myCts;
+            BusyIndicator.Show();
 
             try
             {
-                lastResults = await Task.Run(() => EmptyFolderFinderService.FindEmptyFolders(path, cts.Token));
-                if (root.IsDisposed) return;
+                lastResults = await Task.Run(() => EmptyFolderFinderService.FindEmptyFolders(path, myCts.Token));
+                if (root.IsDisposed || cts != myCts) return;
 
                 PopulateGrid();
                 lblResult.Text = lastResults.Count == 0
                     ? Strings.T("Không tìm thấy thư mục rỗng nào.", "No empty folders found.")
                     : Strings.T($"Tìm thấy {lastResults.Count} thư mục rỗng.", $"Found {lastResults.Count} empty folder(s).");
             }
+            catch (OperationCanceledException)
+            {
+                if (!root.IsDisposed && cts == myCts)
+                    lblResult.Text = Strings.T("Đã dừng quét.", "Scan stopped.");
+            }
             catch (Exception ex)
             {
-                if (!root.IsDisposed)
+                if (!root.IsDisposed && cts == myCts)
                     MessageBox.Show(Strings.T($"Lỗi khi quét: {ex.Message}", $"Error scanning: {ex.Message}"), "Empty Folder Finder", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
+                BusyIndicator.Hide();
+                if (cts == myCts) cts = null;
+                myCts.Dispose();
                 if (!root.IsDisposed)
                 {
                     btnScan.Enabled = true;
                     btnStop.Enabled = false;
+                    btnDeleteSelected.Enabled = lastResults.Count > 0;
                 }
             }
         };
 
         btnStop.Click += (_, _) => cts?.Cancel();
 
-        btnDeleteSelected.Click += (_, _) =>
+        btnDeleteSelected.Click += async (_, _) =>
         {
             var toDelete = grid.Rows.Cast<DataGridViewRow>()
                 .Where(r => r.Cells[0].Value is true && r.Tag is EmptyFolderInfo)
@@ -167,16 +181,42 @@ internal static class TabEmptyFolderFinder
                 "Empty Folder Finder", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
             if (confirm != DialogResult.Yes) return;
 
-            int deleted = 0;
-            foreach (var f in toDelete)
+            btnDeleteSelected.Enabled = false;
+            btnScan.Enabled = false;
+            BusyIndicator.Show();
+            try
             {
-                try { EmptyFolderFinderService.DeleteFolder(f.Path); deleted++; }
-                catch { }
+                var deletedSet = await Task.Run(() =>
+                {
+                    var removed = new HashSet<EmptyFolderInfo>();
+                    foreach (var f in toDelete)
+                    {
+                        try { EmptyFolderFinderService.DeleteFolder(f.Path); removed.Add(f); }
+                        catch { }
+                    }
+                    return removed;
+                });
+                if (root.IsDisposed) return;
+
+                lastResults.RemoveAll(x => deletedSet.Contains(x));
+                PopulateGrid();
+                lblResult.Text = Strings.T($"Đã xóa {deletedSet.Count}/{toDelete.Count} thư mục.", $"Deleted {deletedSet.Count}/{toDelete.Count} folder(s).");
+                AppDataService.WriteLog("EmptyFolderFinder", "DeleteFolders", $"{deletedSet.Count}/{toDelete.Count} folders deleted under \"{txtPath.Text}\"");
             }
-            lastResults.RemoveAll(x => toDelete.Contains(x));
-            PopulateGrid();
-            lblResult.Text = Strings.T($"Đã xóa {deleted}/{toDelete.Count} thư mục.", $"Deleted {deleted}/{toDelete.Count} folder(s).");
-            AppDataService.WriteLog("EmptyFolderFinder", "DeleteFolders", $"{deleted}/{toDelete.Count} folders deleted under \"{txtPath.Text}\"");
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    MessageBox.Show(Strings.T($"Lỗi khi xóa thư mục: {ex.Message}", $"Error deleting folders: {ex.Message}"), "Empty Folder Finder", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                BusyIndicator.Hide();
+                if (!root.IsDisposed)
+                {
+                    btnDeleteSelected.Enabled = lastResults.Count > 0;
+                    btnScan.Enabled = true;
+                }
+            }
         };
 
         root.Controls.Add(card);

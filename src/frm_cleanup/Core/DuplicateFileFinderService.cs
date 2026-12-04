@@ -30,24 +30,17 @@ public static class DuplicateFileFinderService
         return Task.Run(() =>
         {
             var sizeGroups = new Dictionary<long, List<string>>();
+            var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var root in rootFolders)
             {
                 if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) continue;
 
-                IEnumerable<string> files;
-                try
-                {
-                    files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories);
-                }
-                catch
-                {
-                    continue;
-                }
-
-                foreach (var file in files)
+                foreach (var file in AppDataService.SafeEnumerateFiles(root, "*", ct))
                 {
                     ct.ThrowIfCancellationRequested();
+                    if (!seenPaths.Add(file)) continue;
+
                     long size;
                     try { size = new FileInfo(file).Length; }
                     catch { continue; }
@@ -90,8 +83,16 @@ public static class DuplicateFileFinderService
                     var files = matchedFiles
                         .Select(f =>
                         {
-                            var fi = new FileInfo(f);
-                            return new DuplicateFileInfo { Path = f, Size = fi.Length, LastWriteTime = fi.LastWriteTime };
+                            DateTime mtime = DateTime.MinValue;
+                            long actualSize = size;
+                            try
+                            {
+                                var fi = new FileInfo(f);
+                                actualSize = fi.Length;
+                                mtime = fi.LastWriteTime;
+                            }
+                            catch { }
+                            return new DuplicateFileInfo { Path = f, Size = actualSize, LastWriteTime = mtime };
                         })
                         .OrderByDescending(f => f.LastWriteTime)
                         .ToList();

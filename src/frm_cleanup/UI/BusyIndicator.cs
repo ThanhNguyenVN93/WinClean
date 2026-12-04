@@ -1,3 +1,5 @@
+using System.Threading;
+
 namespace frm_cleanup.UI;
 
 /// <summary>Thanh tiến trình mỏng, dạng marquee (không xác định %), gắn cố định ngay dưới top bar của
@@ -9,25 +11,46 @@ public static class BusyIndicator
     private static ProgressBar? _bar;
     private static int _activeCount;
 
-    public static void Attach(ProgressBar bar) => _bar = bar;
+    public static void Attach(ProgressBar bar)
+    {
+        _bar = bar;
+        if (Volatile.Read(ref _activeCount) > 0 && !bar.IsDisposed)
+            bar.Visible = true;
+    }
 
     public static void Show()
     {
-        _activeCount++;
-        SetVisible(true);
+        if (Interlocked.Increment(ref _activeCount) == 1)
+            SetVisible(true);
     }
 
     public static void Hide()
     {
-        _activeCount = Math.Max(0, _activeCount - 1);
-        if (_activeCount == 0) SetVisible(false);
+        while (true)
+        {
+            int current = Volatile.Read(ref _activeCount);
+            if (current <= 0) return;
+            if (Interlocked.CompareExchange(ref _activeCount, current - 1, current) == current)
+            {
+                if (current - 1 == 0) SetVisible(false);
+                return;
+            }
+        }
     }
 
     private static void SetVisible(bool visible)
     {
         var bar = _bar;
         if (bar == null || bar.IsDisposed) return;
-        if (bar.InvokeRequired) bar.BeginInvoke(new Action(() => bar.Visible = visible));
-        else bar.Visible = visible;
+        if (bar.InvokeRequired)
+        {
+            try { bar.BeginInvoke(new Action(() => { if (!bar.IsDisposed) bar.Visible = visible; })); }
+            catch (ObjectDisposedException) { }
+            catch (InvalidOperationException) { }
+        }
+        else
+        {
+            bar.Visible = visible;
+        }
     }
 }

@@ -114,7 +114,7 @@ internal static class TabFileLockFinder
                 txtPath.Text = fbd.SelectedPath;
         };
 
-        btnFind.Click += async (_, _) =>
+        async System.Threading.Tasks.Task FindLockingProcessesAsync()
         {
             string path = txtPath.Text.Trim();
             if (string.IsNullOrWhiteSpace(path) || (!File.Exists(path) && !Directory.Exists(path)))
@@ -127,6 +127,7 @@ internal static class TabFileLockFinder
             btnCloseSelected.Enabled = false;
             grid.Rows.Clear();
             lblStatus.Text = Strings.T("Đang kiểm tra...", "Checking...");
+            BusyIndicator.Show();
 
             try
             {
@@ -145,11 +146,18 @@ internal static class TabFileLockFinder
             }
             finally
             {
-                if (!root.IsDisposed) btnFind.Enabled = true;
+                BusyIndicator.Hide();
+                if (!root.IsDisposed)
+                {
+                    btnFind.Enabled = true;
+                    btnCloseSelected.Enabled = lastResults.Count > 0;
+                }
             }
-        };
+        }
 
-        btnCloseSelected.Click += (_, _) =>
+        btnFind.Click += async (_, _) => await FindLockingProcessesAsync();
+
+        btnCloseSelected.Click += async (_, _) =>
         {
             var toClose = new List<LockingProcessInfo>();
             foreach (DataGridViewRow row in grid.Rows)
@@ -162,12 +170,41 @@ internal static class TabFileLockFinder
                 "File Lock Finder", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
             if (confirm != DialogResult.Yes) return;
 
-            int closed = 0;
-            foreach (var info in toClose)
-                if (FileLockService.TryCloseProcess(info.Pid)) closed++;
+            btnCloseSelected.Enabled = false;
+            btnFind.Enabled = false;
+            BusyIndicator.Show();
+            bool shouldRefresh = false;
+            try
+            {
+                int closed = await System.Threading.Tasks.Task.Run(() =>
+                {
+                    int count = 0;
+                    foreach (var info in toClose)
+                        if (FileLockService.TryCloseProcess(info.Pid)) count++;
+                    return count;
+                });
+                if (root.IsDisposed) return;
 
-            AppDataService.WriteLog("FileLockFinder", "CloseProcess", $"{closed}/{toClose.Count} processes closed for \"{txtPath.Text}\"");
-            btnFind.PerformClick();
+                AppDataService.WriteLog("FileLockFinder", "CloseProcess", $"{closed}/{toClose.Count} processes closed for \"{txtPath.Text}\"");
+                shouldRefresh = true;
+            }
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    MessageBox.Show(Strings.T($"Lỗi khi đóng tiến trình: {ex.Message}", $"Error closing process: {ex.Message}"), "File Lock Finder", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                BusyIndicator.Hide();
+                if (!root.IsDisposed)
+                {
+                    btnCloseSelected.Enabled = lastResults.Count > 0;
+                    btnFind.Enabled = true;
+                }
+            }
+
+            if (shouldRefresh && !root.IsDisposed)
+                await FindLockingProcessesAsync();
         };
 
         root.Controls.Add(card);

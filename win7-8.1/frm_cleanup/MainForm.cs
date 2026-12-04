@@ -86,6 +86,7 @@ public partial class MainForm : Form
     private string _currentTab = "oneclick";
     private System.Windows.Forms.Timer _healthAlertTimer = null!;
     private readonly Dictionary<string, DateTime> _lastHealthAlertAt = new();
+    private System.Threading.CancellationTokenSource? _pipeCts;
 
     public MainForm()
     {
@@ -118,16 +119,19 @@ public partial class MainForm : Form
             UnregisterHotKey(Handle, HotkeyId);
             _healthAlertTimer.Stop();
             _healthAlertTimer.Dispose();
+            _pipeCts?.Cancel();
+            _pipeCts?.Dispose();
             _trayIcon.Visible = false;
             _trayIcon.Dispose();
         };
 
         StartHealthAlertTimer();
+        StartSingleInstancePipeListener();
 
         if (!string.IsNullOrWhiteSpace(Program.PendingScanFolder) && System.IO.Directory.Exists(Program.PendingScanFolder))
         {
             SwitchTab("duplicates");
-            Tabs.TabDuplicateFiles.RequestScan?.Invoke(Program.PendingScanFolder);
+            Tabs.TabDuplicateFiles.RequestScan?.Invoke(Program.PendingScanFolder!);
         }
         else
         {
@@ -180,10 +184,95 @@ public partial class MainForm : Form
         _trayIcon.DoubleClick += (_, _) => RestoreFromTray();
     }
 
+    private void StartSingleInstancePipeListener()
+    {
+        _pipeCts = new System.Threading.CancellationTokenSource();
+        var token = _pipeCts.Token;
+
+        System.IO.Pipes.PipeSecurity? pipeSecurity = null;
+        try
+        {
+            using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+            var user = identity.User;
+            if (user != null)
+            {
+                pipeSecurity = new System.IO.Pipes.PipeSecurity();
+                pipeSecurity.AddAccessRule(new System.IO.Pipes.PipeAccessRule(
+                    user,
+                    System.IO.Pipes.PipeAccessRights.FullControl,
+                    System.Security.AccessControl.AccessControlType.Allow));
+            }
+        }
+        catch { pipeSecurity = null; }
+
+        _ = Task.Run(async () =>
+        {
+            while (!token.IsCancellationRequested)
+            {
+                try
+                {
+                    using var server = new System.IO.Pipes.NamedPipeServerStream(
+                        Program.SingleInstancePipeName,
+                        System.IO.Pipes.PipeDirection.In,
+                        1,
+                        System.IO.Pipes.PipeTransmissionMode.Byte,
+                        System.IO.Pipes.PipeOptions.Asynchronous,
+                        1024,
+                        1024,
+                        pipeSecurity);
+                    await server.WaitForConnectionAsync(token);
+                    using var reader = new System.IO.StreamReader(server, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
+                    var buf = new char[4096];
+                    int totalRead = 0;
+                    while (totalRead < buf.Length)
+                    {
+                        int n = await reader.ReadAsync(buf, totalRead, buf.Length - totalRead);
+                        if (n == 0) break;
+                        totalRead += n;
+                    }
+                    string msg = new string(buf, 0, totalRead);
+                    if (IsDisposed || token.IsCancellationRequested) break;
+                    if (!IsHandleCreated) continue;
+
+                    try
+                    {
+                        BeginInvoke(new Action(() =>
+                        {
+                            if (IsDisposed) return;
+                            RestoreFromTray();
+                            if (msg.StartsWith("SCAN:", StringComparison.Ordinal))
+                            {
+                                string folder = msg.Substring(5);
+                                if (!string.IsNullOrWhiteSpace(folder) && System.IO.Directory.Exists(folder))
+                                {
+                                    SwitchTab("duplicates");
+                                    Tabs.TabDuplicateFiles.RequestScan?.Invoke(folder);
+                                }
+                            }
+                        }));
+                    }
+                    catch (ObjectDisposedException) { break; }
+                    catch (InvalidOperationException) { }
+                }
+                catch (OperationCanceledException) { break; }
+                catch (ObjectDisposedException) { break; }
+                catch
+                {
+                    if (token.IsCancellationRequested) break;
+                    try { await Task.Delay(200, token).ConfigureAwait(false); }
+                    catch (OperationCanceledException) { break; }
+                    catch (ObjectDisposedException) { break; }
+                }
+            }
+        }, token);
+    }
+
     private void RestoreFromTray()
     {
+        ShowInTaskbar = true;
         Show();
-        WindowState = FormWindowState.Normal;
+        if (WindowState == FormWindowState.Minimized)
+            WindowState = FormWindowState.Normal;
         Activate();
     }
 
@@ -274,7 +363,7 @@ public partial class MainForm : Form
 
     private void OnMainFormClosing(object? sender, FormClosingEventArgs e)
     {
-        if (_diskScanInProgress && e.CloseReason == CloseReason.UserClosing)
+        if (!_forceExit && _diskScanInProgress && e.CloseReason == CloseReason.UserClosing)
         {
             var confirm = MessageBox.Show(
                 Strings.T("Đang quét ổ đĩa. Thoát bây giờ sẽ hủy việc quét. Vẫn thoát?", "A disk scan is in progress. Exiting now will cancel it. Exit anyway?"),
@@ -308,10 +397,12 @@ public partial class MainForm : Form
 
     private void RebuildLayout()
     {
+        var oldControls = Controls.Cast<Control>().ToList();
         Controls.Clear();
         _navItems.Clear();
         foreach (var p in _tabPanels.Values) p.Dispose();
         _tabPanels.Clear();
+        foreach (var c in oldControls) c.Dispose();
 
         var sidebar = BuildSidebar();
         var main = BuildMainArea();
@@ -629,9 +720,13 @@ public partial class MainForm : Form
             Strings.T("Giới thiệu", "About"), MessageBoxButtons.OK, MessageBoxIcon.Information);
 
         var itemCheckUpdate = new ToolStripMenuItem(Strings.T("🔄 Kiểm tra cập nhật", "🔄 Check for Updates")) { ForeColor = Theme.TitleText };
-        itemCheckUpdate.Click += (_, _) => MessageBox.Show(
-            Strings.T("Bạn đang dùng bản mới nhất (v1.0.0).", "You are using the latest version (v1.0.0)."),
-            Strings.T("Kiểm tra cập nhật", "Check for Updates"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+        itemCheckUpdate.Click += async (_, _) => await CheckForUpdatesWin7Async();
+
+        var itemReportIssue = new ToolStripMenuItem(Strings.T("🐛 Báo lỗi (GitHub Issues)", "🐛 Report Issue (GitHub)")) { ForeColor = Theme.TitleText };
+        itemReportIssue.Click += (_, _) => OpenExternalUrl("https://github.com/ThanhNguyenVN93/WinClean/issues");
+
+        var itemDonate = new ToolStripMenuItem(Strings.T("❤️ Ủng hộ tác giả", "❤️ Donate")) { ForeColor = Theme.TitleText };
+        itemDonate.Click += (_, _) => OpenExternalUrl("http://nguyenthanhdev.com/donate");
 
         appMenu.Items.Add(itemRestoreCenter);
         appMenu.Items.Add(new ToolStripSeparator());
@@ -641,6 +736,8 @@ public partial class MainForm : Form
         appMenu.Items.Add(new ToolStripSeparator());
         appMenu.Items.Add(itemAbout);
         appMenu.Items.Add(itemCheckUpdate);
+        appMenu.Items.Add(itemReportIssue);
+        appMenu.Items.Add(itemDonate);
 
         author.Click += (_, _) => appMenu.Show(author, new Point(0, author.Height));
 
@@ -859,5 +956,90 @@ public partial class MainForm : Form
         panel.Visible = false;
         _tabPanels[key] = panel;
         _contentHost.Controls.Add(panel);
+    }
+
+    private static void OpenExternalUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            return;
+
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch { }
+    }
+
+    private bool _checkingForUpdate;
+
+    private async Task CheckForUpdatesWin7Async()
+    {
+        if (_checkingForUpdate || IsDisposed) return;
+        _checkingForUpdate = true;
+        var rawVer = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0);
+        var current = new Version(rawVer.Major, rawVer.Minor, Math.Max(0, rawVer.Build));
+        string currentStr = $"{current.Major}.{current.Minor}.{current.Build}";
+        try
+        {
+            System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(12) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd($"WinClean/{currentStr}");
+            http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+
+            using var resp = await http.GetAsync("https://api.github.com/repos/ThanhNguyenVN93/WinClean/releases/latest");
+            if (IsDisposed) return;
+            if (!resp.IsSuccessStatusCode)
+            {
+                MessageBox.Show(
+                    Strings.T($"Không thể kiểm tra cập nhật (HTTP {(int)resp.StatusCode}).", $"Could not check for updates (HTTP {(int)resp.StatusCode})."),
+                    Strings.T("Kiểm tra cập nhật", "Check for Updates"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string json = await resp.Content.ReadAsStringAsync();
+            if (IsDisposed) return;
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            bool isDraft = root.TryGetProperty("draft", out var dProp) && dProp.ValueKind == System.Text.Json.JsonValueKind.True;
+            bool isPre = root.TryGetProperty("prerelease", out var pProp) && pProp.ValueKind == System.Text.Json.JsonValueKind.True;
+            string tag = root.TryGetProperty("tag_name", out var tProp) ? (tProp.GetString() ?? "").Trim() : "";
+            string cleanTag = tag.TrimStart('v', 'V').Split(new[] { '-', '+' }, 2)[0];
+
+            if (!isDraft && !isPre && Version.TryParse(cleanTag, out var parsed))
+            {
+                var latest = new Version(parsed.Major, parsed.Minor, Math.Max(0, parsed.Build));
+                if (latest > current)
+                {
+                    var ans = MessageBox.Show(
+                        Strings.T(
+                            $"Đã có phiên bản mới {tag} (hiện tại: v{currentStr}).\n\nMở trang tải về trên GitHub Releases?",
+                            $"A new version {tag} is available (current: v{currentStr}).\n\nOpen GitHub Releases to download?"),
+                        Strings.T("Cập nhật WinClean", "Update WinClean"),
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                    if (ans == DialogResult.Yes)
+                        OpenExternalUrl("https://github.com/ThanhNguyenVN93/WinClean/releases/latest");
+                    return;
+                }
+            }
+
+            MessageBox.Show(
+                Strings.T($"Bạn đang dùng bản mới nhất (v{currentStr}).", $"You are using the latest version (v{currentStr})."),
+                Strings.T("Kiểm tra cập nhật", "Check for Updates"),
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            if (IsDisposed) return;
+            MessageBox.Show(
+                Strings.T($"Không thể kiểm tra cập nhật:\n{ex.Message}", $"Could not check for updates:\n{ex.Message}"),
+                Strings.T("Kiểm tra cập nhật", "Check for Updates"),
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally
+        {
+            _checkingForUpdate = false;
+        }
     }
 }

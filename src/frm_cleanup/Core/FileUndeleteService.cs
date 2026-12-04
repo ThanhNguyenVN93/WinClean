@@ -36,8 +36,9 @@ public static class FileUndeleteService
 {
     private static (int ExitCode, string Output, string Error) RunPowerShell(string command)
     {
+        string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(command));
         var psi = new ProcessStartInfo("powershell.exe",
-            $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"{command}\"")
+            $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}")
         {
             UseShellExecute = false,
             RedirectStandardOutput = true,
@@ -47,9 +48,10 @@ public static class FileUndeleteService
             StandardErrorEncoding = Encoding.UTF8,
         };
         using var proc = Process.Start(psi)!;
+        var errTask = proc.StandardError.ReadToEndAsync();
         string output = proc.StandardOutput.ReadToEnd();
-        string error = proc.StandardError.ReadToEnd();
         proc.WaitForExit();
+        string error = errTask.GetAwaiter().GetResult();
         return (proc.ExitCode, output, error);
     }
 
@@ -73,7 +75,7 @@ public static class FileUndeleteService
     public static List<RecycleBinItem> ListRecycleBinItems(string? driveFilter)
     {
         string filter = string.IsNullOrEmpty(driveFilter) ? "" :
-            $" | Where-Object {{ $_.Path -like '{driveFilter.TrimEnd('\\')}*' }}";
+            $" | Where-Object {{ $_.Path -like '{driveFilter.TrimEnd('\\').Replace("'", "''")}*' }}";
         var (_, output, _) = RunPowerShell(
             "$sh = New-Object -ComObject Shell.Application; $ns = $sh.Namespace(10); " +
             $"$ns.Items(){filter} | ForEach-Object {{ [PSCustomObject]@{{ Name = $_.Name; " +
@@ -124,21 +126,25 @@ public static class FileUndeleteService
         {
             using var searcher = new ManagementObjectSearcher("root\\CIMV2",
                 $"SELECT * FROM Win32_ShadowCopy WHERE VolumeName = '{volumeName.Replace("\\", "\\\\")}'");
-            foreach (ManagementObject mo in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject mo in results)
             {
-                DateTime created = default;
-                try
+                using (mo)
                 {
-                    string? wmiDate = mo["InstallDate"]?.ToString();
-                    if (!string.IsNullOrEmpty(wmiDate)) created = ManagementDateTimeConverter.ToDateTime(wmiDate);
+                    DateTime created = default;
+                    try
+                    {
+                        string? wmiDate = mo["InstallDate"]?.ToString();
+                        if (!string.IsNullOrEmpty(wmiDate)) created = ManagementDateTimeConverter.ToDateTime(wmiDate);
+                    }
+                    catch { }
+                    result.Add(new ShadowCopyInfo
+                    {
+                        DeviceObject = mo["DeviceObject"]?.ToString() ?? "",
+                        VolumeName = mo["VolumeName"]?.ToString() ?? "",
+                        CreationTime = created,
+                    });
                 }
-                catch { }
-                result.Add(new ShadowCopyInfo
-                {
-                    DeviceObject = mo["DeviceObject"]?.ToString() ?? "",
-                    VolumeName = mo["VolumeName"]?.ToString() ?? "",
-                    CreationTime = created,
-                });
             }
         }
         catch { }

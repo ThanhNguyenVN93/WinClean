@@ -42,20 +42,32 @@ public static class CheckDiskService
         {
             using var logicalToPartition = new ManagementObjectSearcher(
                 $"ASSOCIATORS OF {{Win32_LogicalDisk.DeviceID='{driveLetter}'}} WHERE AssocClass=Win32_LogicalDiskToPartition");
-            foreach (ManagementObject partition in logicalToPartition.Get())
+            using var partResults = logicalToPartition.Get();
+            foreach (ManagementObject partition in partResults)
             {
-                string partitionId = partition["DeviceID"]?.ToString() ?? "";
-                using var partitionToDisk = new ManagementObjectSearcher(
-                    $"ASSOCIATORS OF {{Win32_DiskPartition.DeviceID='{partitionId}'}} WHERE AssocClass=Win32_DiskDriveToDiskPartition");
-                foreach (ManagementObject disk in partitionToDisk.Get())
+                using (partition)
                 {
-                    int index = Convert.ToInt32(disk["Index"]);
-                    using var physicalDisk = new ManagementObjectSearcher(@"root\Microsoft\Windows\Storage",
-                        $"SELECT MediaType FROM MSFT_PhysicalDisk WHERE DeviceId='{index}'");
-                    foreach (ManagementObject pd in physicalDisk.Get())
+                    string partitionId = partition["DeviceID"]?.ToString() ?? "";
+                    using var partitionToDisk = new ManagementObjectSearcher(
+                        $"ASSOCIATORS OF {{Win32_DiskPartition.DeviceID='{partitionId}'}} WHERE AssocClass=Win32_DiskDriveToDiskPartition");
+                    using var diskResults = partitionToDisk.Get();
+                    foreach (ManagementObject disk in diskResults)
                     {
-                        ushort mediaType = Convert.ToUInt16(pd["MediaType"]);
-                        return mediaType switch { 3 => "HDD", 4 => "SSD", _ => "" };
+                        using (disk)
+                        {
+                            int index = Convert.ToInt32(disk["Index"]);
+                            using var physicalDisk = new ManagementObjectSearcher(@"root\Microsoft\Windows\Storage",
+                                $"SELECT MediaType FROM MSFT_PhysicalDisk WHERE DeviceId='{index}'");
+                            using var pdResults = physicalDisk.Get();
+                            foreach (ManagementObject pd in pdResults)
+                            {
+                                using (pd)
+                                {
+                                    ushort mediaType = Convert.ToUInt16(pd["MediaType"]);
+                                    return mediaType switch { 3 => "HDD", 4 => "SSD", _ => "" };
+                                }
+                            }
+                        }
                     }
                 }
             }

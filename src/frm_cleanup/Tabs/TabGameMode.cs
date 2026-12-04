@@ -95,50 +95,72 @@ internal static class TabGameMode
 
         var boosterTimer = new System.Windows.Forms.Timer { Interval = 3000 };
         bool isBoosted = false;
+        bool tickRunning = false;
         string? boostedGameName = null;
         PowerModeKind? previousMode = null;
         var originalPriorities = new Dictionary<int, ProcessPriorityClass>();
 
-        async void StopBoostIfActive()
+        async System.Threading.Tasks.Task StopBoostIfActiveAsync()
         {
             if (!isBoosted) return;
             isBoosted = false;
+            string? oldGame = boostedGameName;
+            boostedGameName = null;
             GameBoosterService.RevertBoost(originalPriorities);
             if (previousMode is { } mode and not PowerModeKind.Unknown)
                 await PerformanceModeService.SetModeAsync(mode);
-            AppDataService.WriteLog("GameBooster", "Revert", boostedGameName ?? "");
-            lblBoostStatus.Text = Strings.T($"⚪ Đã thoát {boostedGameName} - đã khôi phục bình thường", $"⚪ {boostedGameName} exited - restored to normal");
-            boostedGameName = null;
+            if (root.IsDisposed) return;
+            AppDataService.WriteLog("GameBooster", "Revert", oldGame ?? "");
+            lblBoostStatus.Text = Strings.T($"⚪ Đã thoát {oldGame} - đã khôi phục bình thường", $"⚪ {oldGame} exited - restored to normal");
         }
 
         boosterTimer.Tick += async (_, _) =>
         {
-            var candidate = GameBoosterService.DetectFullscreenGame();
-
-            if (candidate == null)
+            if (tickRunning || root.IsDisposed) return;
+            tickRunning = true;
+            try
             {
-                StopBoostIfActive();
-                return;
+                var candidate = GameBoosterService.DetectFullscreenGame();
+
+                if (candidate == null)
+                {
+                    await StopBoostIfActiveAsync();
+                    return;
+                }
+
+                if (isBoosted && candidate.Value.ProcessName.Equals(boostedGameName, System.StringComparison.OrdinalIgnoreCase))
+                    return; // vẫn đang chơi cùng 1 game, không cần làm lại
+
+                if (isBoosted)
+                    await StopBoostIfActiveAsync(); // đổi sang game/app toàn màn hình khác -> khôi phục trước rồi đánh giá lại
+                if (root.IsDisposed || !boosterToggle.Checked) return;
+
+                previousMode = await PerformanceModeService.GetCurrentModeAsync();
+                if (root.IsDisposed || !boosterToggle.Checked) return;
+                var result = GameBoosterService.ApplyBoost(candidate.Value.Pid, candidate.Value.ProcessName, originalPriorities);
+                isBoosted = true;
+                boostedGameName = candidate.Value.ProcessName;
+                await PerformanceModeService.SetModeAsync(PowerModeKind.HighPerformance);
+                if (root.IsDisposed) return;
+                if (!boosterToggle.Checked)
+                {
+                    await StopBoostIfActiveAsync();
+                    if (!root.IsDisposed && !boosterToggle.Checked)
+                        lblBoostStatus.Text = Strings.T("⚪ Đang tắt - bật lên để tự động theo dõi", "⚪ Off - turn on to start auto-monitoring");
+                    return;
+                }
+                AppDataService.WriteLog("GameBooster", "Boost", $"{result.GameProcessName}: {result.TrimmedProcesses} tiến trình, ~{result.FreedMb}MB");
+                lblBoostStatus.Text = Strings.T(
+                    $"🟢 Đang tăng tốc cho {result.GameProcessName} - hạ ưu tiên {result.TrimmedProcesses} tiến trình nền, giải phóng ~{result.FreedMb}MB RAM",
+                    $"🟢 Boosting {result.GameProcessName} - lowered priority of {result.TrimmedProcesses} background processes, freed ~{result.FreedMb}MB RAM");
             }
-
-            if (isBoosted && candidate.Value.ProcessName.Equals(boostedGameName, System.StringComparison.OrdinalIgnoreCase))
-                return; // vẫn đang chơi cùng 1 game, không cần làm lại
-
-            if (isBoosted)
-                StopBoostIfActive(); // đổi sang game/app toàn màn hình khác -> khôi phục trước rồi đánh giá lại
-
-            previousMode = await PerformanceModeService.GetCurrentModeAsync();
-            var result = GameBoosterService.ApplyBoost(candidate.Value.Pid, candidate.Value.ProcessName, originalPriorities);
-            await PerformanceModeService.SetModeAsync(PowerModeKind.HighPerformance);
-            isBoosted = true;
-            boostedGameName = candidate.Value.ProcessName;
-            AppDataService.WriteLog("GameBooster", "Boost", $"{result.GameProcessName}: {result.TrimmedProcesses} tiến trình, ~{result.FreedMb}MB");
-            lblBoostStatus.Text = Strings.T(
-                $"🟢 Đang tăng tốc cho {result.GameProcessName} - hạ ưu tiên {result.TrimmedProcesses} tiến trình nền, giải phóng ~{result.FreedMb}MB RAM",
-                $"🟢 Boosting {result.GameProcessName} - lowered priority of {result.TrimmedProcesses} background processes, freed ~{result.FreedMb}MB RAM");
+            finally
+            {
+                tickRunning = false;
+            }
         };
 
-        boosterToggle.CheckedChanged += (_, _) =>
+        boosterToggle.CheckedChanged += async (_, _) =>
         {
             if (boosterToggle.Checked)
             {
@@ -148,8 +170,9 @@ internal static class TabGameMode
             else
             {
                 boosterTimer.Stop();
-                StopBoostIfActive();
-                lblBoostStatus.Text = Strings.T("⚪ Đang tắt - bật lên để tự động theo dõi", "⚪ Off - turn on to start auto-monitoring");
+                await StopBoostIfActiveAsync();
+                if (!root.IsDisposed && !boosterToggle.Checked)
+                    lblBoostStatus.Text = Strings.T("⚪ Đang tắt - bật lên để tự động theo dõi", "⚪ Off - turn on to start auto-monitoring");
             }
 
             var settings = AppDataService.LoadSettings();

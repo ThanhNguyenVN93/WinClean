@@ -43,7 +43,9 @@ internal static class TabClipboardHistory
         void RenderList()
         {
             if (root.IsDisposed) return;
+            var oldCards = cardsPanel.Controls.Cast<Control>().ToList();
             cardsPanel.Controls.Clear();
+            foreach (var c in oldCards) c.Dispose();
 
             var cards = new Guna2Panel[items.Count];
             for (int i = 0; i < items.Count; i++)

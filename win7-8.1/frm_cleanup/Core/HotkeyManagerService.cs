@@ -86,18 +86,21 @@ public static class HotkeyManagerService
 
         foreach (var dir in dirs)
         {
-            IEnumerable<string> files;
-            try { files = Directory.EnumerateFiles(dir, "*.lnk", SearchOption.AllDirectories); }
-            catch { continue; }
-
-            foreach (var file in files)
+            foreach (var file in AppDataService.SafeEnumerateFiles(dir, "*.lnk"))
             {
                 try
                 {
                     var link = (IShellLinkW)new ShellLinkCoClass();
-                    ((IPersistFile)link).Load(file, 0);
-                    link.GetHotkey(out short raw);
-                    Marshal.ReleaseComObject(link);
+                    short raw;
+                    try
+                    {
+                        ((IPersistFile)link).Load(file, 0);
+                        link.GetHotkey(out raw);
+                    }
+                    finally
+                    {
+                        Marshal.ReleaseComObject(link);
+                    }
 
                     if (raw == 0) continue;
                     string combo = DecodeShortcutHotkey((ushort)raw);

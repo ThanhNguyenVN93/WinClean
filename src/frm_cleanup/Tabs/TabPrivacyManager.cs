@@ -98,7 +98,7 @@ internal static class TabPrivacyManager
             btnRevoke.Enabled = false;
         }
 
-        void LoadAll()
+        void LoadAll(bool showEmptyWarning = false)
         {
             allEntries = PrivacyAppEntry_Sort(PrivacyManagerService.GetAllEntries());
 
@@ -112,7 +112,7 @@ internal static class TabPrivacyManager
 
             PopulateGrid();
 
-            if (allEntries.Count == 0)
+            if (showEmptyWarning && allEntries.Count == 0)
             {
                 MessageBox.Show(
                     Strings.T("Không đọc được dữ liệu quyền riêng tư (có thể do phiên bản Windows khác).", "Could not read privacy permission data (Windows version may differ)."),
@@ -123,9 +123,9 @@ internal static class TabPrivacyManager
         static List<PrivacyAppEntry> PrivacyAppEntry_Sort(List<PrivacyAppEntry> list) =>
             list.OrderBy(e => e.CapabilityDisplay).ThenBy(e => e.AppDisplayName).ToList();
 
-        LoadAll();
+        LoadAll(showEmptyWarning: false);
 
-        btnRefresh.Click += (_, _) => LoadAll();
+        btnRefresh.Click += (_, _) => LoadAll(showEmptyWarning: true);
         cmbCapability.SelectedIndexChanged += (_, _) => PopulateGrid();
 
         grid.SelectionChanged += (_, _) =>

@@ -20,6 +20,7 @@ public sealed class NetworkAdapterSample
 /// đã có sẵn, nhẹ và đủ chính xác cho mục đích hiển thị tốc độ hiện tại (giống Task Manager).</summary>
 public static class NetworkMonitorService
 {
+    private static readonly object SampleLock = new();
     private static readonly Dictionary<string, (long Sent, long Received, DateTime At)> _lastSample = new();
 
     public static List<NetworkAdapterSample> Sample()
@@ -40,16 +41,19 @@ public static class NetworkMonitorService
             long received = stats.BytesReceived;
 
             long downPerSec = 0, upPerSec = 0;
-            if (_lastSample.TryGetValue(nic.Id, out var prev))
+            lock (SampleLock)
             {
-                double seconds = (now - prev.At).TotalSeconds;
-                if (seconds > 0.2)
+                if (_lastSample.TryGetValue(nic.Id, out var prev))
                 {
-                    downPerSec = (long)Math.Max(0, (received - prev.Received) / seconds);
-                    upPerSec = (long)Math.Max(0, (sent - prev.Sent) / seconds);
+                    double seconds = (now - prev.At).TotalSeconds;
+                    if (seconds > 0.2)
+                    {
+                        downPerSec = (long)Math.Max(0, (received - prev.Received) / seconds);
+                        upPerSec = (long)Math.Max(0, (sent - prev.Sent) / seconds);
+                    }
                 }
+                _lastSample[nic.Id] = (sent, received, now);
             }
-            _lastSample[nic.Id] = (sent, received, now);
 
             result.Add(new NetworkAdapterSample
             {

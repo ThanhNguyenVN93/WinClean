@@ -32,25 +32,73 @@ jobs:
       - name: Build (Release)
         run: dotnet build -c Release --no-restore
 
-      - name: Publish self-contained single-file
-        run: dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+      - name: Publish self-contained single-file (x64 & x86)
+        shell: pwsh
+        env:
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          $versionArgs = @()
+          if ($env:GITHUB_REF.StartsWith("refs/tags/v") -and $env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+)$') {
+            $ver = $Matches[1]
+            $versionArgs = @("-p:Version=$ver", "-p:AssemblyVersion=$ver.0", "-p:FileVersion=$ver.0")
+          }
+          dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true @versionArgs -o publish-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet publish -c Release -r win-x86 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true @versionArgs -o publish-x86
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Upload build artifact
+      - name: Upload build artifact (win-x64)
         uses: actions/upload-artifact@v4
         with:
           name: WinClean-win-x64
-          path: src/frm_cleanup/publish/WinClean.exe
+          path: src/frm_cleanup/publish-x64/WinClean.exe
+          if-no-files-found: error
 
-      - name: Zip for release
+      - name: Upload build artifact (win-x86)
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinClean-win-x86
+          path: src/frm_cleanup/publish-x86/WinClean.exe
+          if-no-files-found: error
+
+      - name: Zip and SHA256 for release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
-        run: Compress-Archive -Path publish/WinClean.exe -DestinationPath WinClean-${{ github.ref_name }}-win-x64.zip
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if ($env:TAG_NAME -notmatch '^v\d+\.\d+\.\d+$') { throw "Invalid release tag format: $env:TAG_NAME" }
+          $zip64 = "WinClean-$($env:TAG_NAME)-win-x64.zip"
+          $zip86 = "WinClean-$($env:TAG_NAME)-win-x86.zip"
+          Compress-Archive -Path publish-x64/WinClean.exe -DestinationPath $zip64
+          Compress-Archive -Path publish-x86/WinClean.exe -DestinationPath $zip86
+          $hash64 = (Get-FileHash $zip64 -Algorithm SHA256).Hash.ToLowerInvariant()
+          $hash86 = (Get-FileHash $zip86 -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText((Join-Path $PWD "SHA256SUMS.txt"), "$hash64  $zip64`n$hash86  $zip86`n", [System.Text.Encoding]::ASCII)
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: src/frm_cleanup/WinClean-${{ github.ref_name }}-win-x64.zip
+          files: |
+            src/frm_cleanup/WinClean-${{ github.ref_name }}-win-x64.zip
+            src/frm_cleanup/WinClean-${{ github.ref_name }}-win-x86.zip
+            src/frm_cleanup/SHA256SUMS.txt
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Keep only 2 latest releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $releases = gh release list --limit 100 --json tagName,isDraft,createdAt | ConvertFrom-Json |
+            Where-Object { -not $_.isDraft } |
+            Sort-Object { [datetime]$_.createdAt } -Descending
+          $toDelete = $releases | Select-Object -Skip 2
+          foreach ($rel in $toDelete) {
+            gh release delete $rel.tagName --yes
+          }

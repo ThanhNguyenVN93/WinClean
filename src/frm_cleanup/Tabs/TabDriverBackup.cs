@@ -200,23 +200,36 @@ internal static class TabDriverBackup
                 .ToList();
         }
 
-        void LoadAll()
+        async Task LoadAllAsync()
         {
             btnScan.Enabled = false;
             lblStatus.Text = Strings.T("Đang quét driver...", "Scanning drivers...");
             grid.Rows.Clear();
+            BusyIndicator.Show();
+            try
+            {
+                allDrivers = await Task.Run(DriverBackupService.ScanDrivers);
+                if (root.IsDisposed) return;
+                PopulateGrid();
 
-            allDrivers = DriverBackupService.ScanDrivers();
-            PopulateGrid();
-
-            if (allDrivers.Count == 0)
-                lblStatus.Text = Strings.T("Không tìm thấy driver bên thứ 3 nào trong Driver Store.", "No third-party drivers found in the Driver Store.");
-            btnScan.Enabled = true;
+                if (allDrivers.Count == 0)
+                    lblStatus.Text = Strings.T("Không tìm thấy driver bên thứ 3 nào trong Driver Store.", "No third-party drivers found in the Driver Store.");
+            }
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    lblStatus.Text = Strings.T($"Lỗi khi quét driver: {ex.Message}", $"Driver scan error: {ex.Message}");
+            }
+            finally
+            {
+                BusyIndicator.Hide();
+                if (!root.IsDisposed) btnScan.Enabled = true;
+            }
         }
 
-        LoadAll();
+        _ = LoadAllAsync();
 
-        btnScan.Click += (_, _) => LoadAll();
+        btnScan.Click += async (_, _) => await LoadAllAsync();
         cmbCategory.SelectedIndexChanged += (_, _) => PopulateGrid();
         btnDuplicates.Click += (_, _) =>
         {
@@ -234,7 +247,7 @@ internal static class TabDriverBackup
         };
         grid.CurrentCellDirtyStateChanged += (_, _) => { if (grid.IsCurrentCellDirty) grid.CommitEdit(DataGridViewDataErrorContexts.Commit); };
 
-        grid.CellClick += (_, e) =>
+        grid.CellClick += async (_, e) =>
         {
             if (e.RowIndex < 0 || e.ColumnIndex != colBackup.Index) return;
             if (grid.Rows[e.RowIndex].Tag is not DriverInfo d) return;
@@ -242,12 +255,26 @@ internal static class TabDriverBackup
             using var fbd = new FolderBrowserDialog { Description = Strings.T("Chọn thư mục lưu driver", "Choose a folder to back up the driver to") };
             if (fbd.ShowDialog(root.FindForm()) != DialogResult.OK) return;
 
-            bool ok = DriverBackupService.ExportDriver(d.PublishedName, fbd.SelectedPath);
-            AppDataService.WriteLog("DriverBackup", "ExportSingle", $"{d.PublishedName} ({d.Provider}) -> {fbd.SelectedPath}: {(ok ? "OK" : "Failed")}");
-            MessageBox.Show(
-                ok ? Strings.T($"Đã sao lưu driver \"{d.Provider}\" vào:\n{fbd.SelectedPath}", $"Backed up driver \"{d.Provider}\" to:\n{fbd.SelectedPath}")
-                   : Strings.T("Sao lưu thất bại.", "Backup failed."),
-                "Driver Backup", MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Error);
+            BusyIndicator.Show();
+            try
+            {
+                bool ok = await Task.Run(() => DriverBackupService.ExportDriver(d.PublishedName, fbd.SelectedPath));
+                if (root.IsDisposed) return;
+                AppDataService.WriteLog("DriverBackup", "ExportSingle", $"{d.PublishedName} ({d.Provider}) -> {fbd.SelectedPath}: {(ok ? "OK" : "Failed")}");
+                MessageBox.Show(
+                    ok ? Strings.T($"Đã sao lưu driver \"{d.Provider}\" vào:\n{fbd.SelectedPath}", $"Backed up driver \"{d.Provider}\" to:\n{fbd.SelectedPath}")
+                       : Strings.T("Sao lưu thất bại.", "Backup failed."),
+                    "Driver Backup", MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Error);
+            }
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    MessageBox.Show(Strings.T($"Lỗi sao lưu: {ex.Message}", $"Backup error: {ex.Message}"), "Driver Backup", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                BusyIndicator.Hide();
+            }
         };
 
         bool ConfirmBackupDestination(string destRoot, bool isSingleDrive)
@@ -281,21 +308,31 @@ internal static class TabDriverBackup
             progressBar.Value = 0;
 
             int done = 0;
-            for (int i = 0; i < drivers.Count; i++)
+            try
             {
-                var d = drivers[i];
-                lblProgress.Text = Strings.T($"Đang sao lưu {i + 1}/{drivers.Count}: {d.Provider} ({d.Version})...", $"Backing up {i + 1}/{drivers.Count}: {d.Provider} ({d.Version})...");
+                for (int i = 0; i < drivers.Count; i++)
+                {
+                    if (root.IsDisposed) return done;
+                    var d = drivers[i];
+                    lblProgress.Text = Strings.T($"Đang sao lưu {i + 1}/{drivers.Count}: {d.Provider} ({d.Version})...", $"Backing up {i + 1}/{drivers.Count}: {d.Provider} ({d.Version})...");
 
-                string folder = Path.Combine(destRoot, DriverBackupService.CategoryFolderName(d.Category), DriverBackupService.SanitizeDriverFolderName(d));
-                bool ok = await Task.Run(() => DriverBackupService.ExportDriver(d.PublishedName, folder));
-                if (ok) done++;
-                else AppDataService.WriteLog("DriverBackup", "ExportItemFailed", $"{d.PublishedName} | {d.Provider} ({d.OriginalName}, {d.Version}) -> {folder}", LogLevel.Warning);
-                progressBar.Value = i + 1;
+                    string folder = Path.Combine(destRoot, DriverBackupService.CategoryFolderName(d.Category), DriverBackupService.SanitizeDriverFolderName(d));
+                    bool ok = await Task.Run(() => DriverBackupService.ExportDriver(d.PublishedName, folder));
+                    if (ok) done++;
+                    else AppDataService.WriteLog("DriverBackup", "ExportItemFailed", $"{d.PublishedName} | {d.Provider} ({d.OriginalName}, {d.Version}) -> {folder}", LogLevel.Warning);
+                    if (root.IsDisposed) return done;
+                    progressBar.Value = i + 1;
+                }
             }
-
-            progressBar.Visible = false;
-            lblProgress.Visible = false;
-            SetButtonsEnabled(true);
+            finally
+            {
+                if (!root.IsDisposed)
+                {
+                    progressBar.Visible = false;
+                    lblProgress.Visible = false;
+                    SetButtonsEnabled(true);
+                }
+            }
             return done;
         }
 
@@ -311,11 +348,20 @@ internal static class TabDriverBackup
             var (destRoot, isSingleDrive) = DriverBackupService.GetDefaultBackupRoot();
             if (!ConfirmBackupDestination(destRoot, isSingleDrive)) return;
 
-            int done = await BackupWithProgressAsync(rows, destRoot);
-            AppDataService.WriteLog("DriverBackup", "ExportGroup", $"{done}/{rows.Count} drivers -> {destRoot}");
-            MessageBox.Show(
-                Strings.T($"Đã sao lưu {done}/{rows.Count} driver vào các thư mục con theo nhóm tại:\n{destRoot}", $"Backed up {done}/{rows.Count} driver(s) into per-group subfolders at:\n{destRoot}"),
-                "Driver Backup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            try
+            {
+                int done = await BackupWithProgressAsync(rows, destRoot);
+                if (root.IsDisposed) return;
+                AppDataService.WriteLog("DriverBackup", "ExportGroup", $"{done}/{rows.Count} drivers -> {destRoot}");
+                MessageBox.Show(
+                    Strings.T($"Đã sao lưu {done}/{rows.Count} driver vào các thư mục con theo nhóm tại:\n{destRoot}", $"Backed up {done}/{rows.Count} driver(s) into per-group subfolders at:\n{destRoot}"),
+                    "Driver Backup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    MessageBox.Show(Strings.T($"Lỗi sao lưu: {ex.Message}", $"Backup error: {ex.Message}"), "Driver Backup", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         };
 
         btnBackupSelected.Click += async (_, _) =>
@@ -329,11 +375,20 @@ internal static class TabDriverBackup
             var (destRoot, isSingleDrive) = DriverBackupService.GetDefaultBackupRoot();
             if (!ConfirmBackupDestination(destRoot, isSingleDrive)) return;
 
-            int done = await BackupWithProgressAsync(rows, destRoot);
-            AppDataService.WriteLog("DriverBackup", "ExportSelected", $"{done}/{rows.Count} drivers -> {destRoot}");
-            MessageBox.Show(
-                Strings.T($"Đã sao lưu {done}/{rows.Count} driver đã chọn vào:\n{destRoot}", $"Backed up {done}/{rows.Count} selected driver(s) to:\n{destRoot}"),
-                "Driver Backup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            try
+            {
+                int done = await BackupWithProgressAsync(rows, destRoot);
+                if (root.IsDisposed) return;
+                AppDataService.WriteLog("DriverBackup", "ExportSelected", $"{done}/{rows.Count} drivers -> {destRoot}");
+                MessageBox.Show(
+                    Strings.T($"Đã sao lưu {done}/{rows.Count} driver đã chọn vào:\n{destRoot}", $"Backed up {done}/{rows.Count} selected driver(s) to:\n{destRoot}"),
+                    "Driver Backup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    MessageBox.Show(Strings.T($"Lỗi sao lưu: {ex.Message}", $"Backup error: {ex.Message}"), "Driver Backup", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         };
 
         btnCleanOld.Click += async (_, _) =>
@@ -379,39 +434,57 @@ internal static class TabDriverBackup
 
             string backupRoot = Path.Combine(destRoot, "OldVersions");
             int removed = 0;
-
-            for (int i = 0; i < oldDrivers.Count; i++)
+            bool completed = false;
+            try
             {
-                var d = oldDrivers[i];
-                lblProgress.Text = Strings.T($"Đang xử lý {i + 1}/{oldDrivers.Count}: {d.Provider} ({d.Version})...", $"Processing {i + 1}/{oldDrivers.Count}: {d.Provider} ({d.Version})...");
-
-                string backupFolder = Path.Combine(backupRoot, DriverBackupService.CategoryFolderName(d.Category), DriverBackupService.SanitizeDriverFolderName(d));
-                var (backedUp, deleted) = await Task.Run(() =>
+                for (int i = 0; i < oldDrivers.Count; i++)
                 {
-                    bool bk = DriverBackupService.ExportDriver(d.PublishedName, backupFolder);
-                    bool del = bk && DriverBackupService.DeleteDriver(d.PublishedName);
-                    return (bk, del);
-                });
+                    if (root.IsDisposed) return;
+                    var d = oldDrivers[i];
+                    lblProgress.Text = Strings.T($"Đang xử lý {i + 1}/{oldDrivers.Count}: {d.Provider} ({d.Version})...", $"Processing {i + 1}/{oldDrivers.Count}: {d.Provider} ({d.Version})...");
 
-                AppDataService.WriteLog("DriverBackup", "RemoveOldItem",
-                    $"{d.PublishedName} | {d.Provider} ({d.Version}) -> backup={(backedUp ? "OK" : "FAIL")}, delete={(deleted ? "OK" : "FAIL")}");
+                    string backupFolder = Path.Combine(backupRoot, DriverBackupService.CategoryFolderName(d.Category), DriverBackupService.SanitizeDriverFolderName(d));
+                    var (backedUp, deleted) = await Task.Run(() =>
+                    {
+                        bool bk = DriverBackupService.ExportDriver(d.PublishedName, backupFolder);
+                        bool del = bk && DriverBackupService.DeleteDriver(d.PublishedName);
+                        return (bk, del);
+                    });
 
-                bool ok = deleted;
-                if (ok) removed++;
-                progressBar.Value = i + 1;
+                    AppDataService.WriteLog("DriverBackup", "RemoveOldItem",
+                        $"{d.PublishedName} | {d.Provider} ({d.Version}) -> backup={(backedUp ? "OK" : "FAIL")}, delete={(deleted ? "OK" : "FAIL")}");
+
+                    if (deleted) removed++;
+                    if (root.IsDisposed) return;
+                    progressBar.Value = i + 1;
+                }
+
+                AppDataService.WriteLog("DriverBackup", "RemoveOld", $"{removed}/{oldDrivers.Count} old driver(s) removed, backup at {backupRoot}");
+                completed = true;
+            }
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    MessageBox.Show(Strings.T($"Lỗi khi gỡ driver cũ: {ex.Message}", $"Error removing old drivers: {ex.Message}"), "Driver Backup", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                if (!root.IsDisposed)
+                {
+                    progressBar.Visible = false;
+                    lblProgress.Visible = false;
+                    SetButtonsEnabled(true);
+                }
             }
 
-            AppDataService.WriteLog("DriverBackup", "RemoveOld", $"{removed}/{oldDrivers.Count} old driver(s) removed, backup at {backupRoot}");
-
-            progressBar.Visible = false;
-            lblProgress.Visible = false;
-            SetButtonsEnabled(true);
-
-            LoadAll();
-
-            MessageBox.Show(
-                Strings.T($"Đã gỡ {removed}/{oldDrivers.Count} bản driver cũ (đã sao lưu tại:\n{backupRoot}).", $"Removed {removed}/{oldDrivers.Count} old driver version(s) (backed up at:\n{backupRoot})."),
-                "Driver Backup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (completed && !root.IsDisposed)
+            {
+                MessageBox.Show(
+                    Strings.T($"Đã gỡ {removed}/{oldDrivers.Count} bản driver cũ (đã sao lưu tại:\n{backupRoot}).", $"Removed {removed}/{oldDrivers.Count} old driver version(s) (backed up at:\n{backupRoot})."),
+                    "Driver Backup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (!root.IsDisposed)
+                    await LoadAllAsync();
+            }
         };
 
         UiHelpers.StackTop(root, lblNote, toolbar, progressBar, lblProgress, gridCard, lblStatus);

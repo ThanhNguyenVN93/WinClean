@@ -27,7 +27,7 @@ internal static class TabClipboardHistory
         toggleRow.Height = 54;
 
         var btnClear = Button(Strings.T("🧹 Xóa mục chưa ghim", "🧹 Clear Unpinned"), ButtonKind.Danger);
-        var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 0, 0, 8) };
+        var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 10, 0, 8) };
         toolbar.Controls.Add(btnClear);
 
         var lblStatus = SectionLabel("");
@@ -43,7 +43,9 @@ internal static class TabClipboardHistory
         void RenderList()
         {
             if (root.IsDisposed) return;
+            var oldCards = cardsPanel.Controls.Cast<Control>().ToList();
             cardsPanel.Controls.Clear();
+            foreach (var c in oldCards) c.Dispose();
 
             var cards = new Guna2Panel[items.Count];
             for (int i = 0; i < items.Count; i++)
@@ -173,7 +175,7 @@ internal static class TabClipboardHistory
             if (string.IsNullOrEmpty(text) || text == lastSeenText) return;
             lastSeenText = text;
 
-            items = ClipboardHistoryService.AddIfNew(items, text);
+            items = ClipboardHistoryService.AddIfNew(items, text!);
             ClipboardHistoryService.Save(items);
             RenderList();
         };

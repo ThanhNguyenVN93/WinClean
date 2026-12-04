@@ -48,9 +48,58 @@ namespace System.Runtime.CompilerServices
 
         public static void AddArg(this ProcessStartInfo psi, string arg)
         {
-            string quoted = arg.Contains(' ') || arg.Contains('"')
-                ? "\"" + arg.Replace("\"", "\\\"") + "\""
-                : arg;
+            string quoted;
+            if (arg.Length == 0)
+            {
+                quoted = "\"\"";
+            }
+            else if (!arg.Any(c => c == ' ' || c == '\t' || c == '\n' || c == '\v' || c == '"'))
+            {
+                quoted = arg;
+            }
+            else
+            {
+                var sb = new System.Text.StringBuilder();
+                sb.Append('"');
+                int i = 0;
+                while (i < arg.Length)
+                {
+                    char c = arg[i++];
+                    if (c == '\\')
+                    {
+                        int numBackslash = 1;
+                        while (i < arg.Length && arg[i] == '\\')
+                        {
+                            numBackslash++;
+                            i++;
+                        }
+                        if (i == arg.Length)
+                        {
+                            sb.Append('\\', numBackslash * 2);
+                        }
+                        else if (arg[i] == '"')
+                        {
+                            sb.Append('\\', numBackslash * 2 + 1);
+                            sb.Append('"');
+                            i++;
+                        }
+                        else
+                        {
+                            sb.Append('\\', numBackslash);
+                        }
+                    }
+                    else if (c == '"')
+                    {
+                        sb.Append("\\\"");
+                    }
+                    else
+                    {
+                        sb.Append(c);
+                    }
+                }
+                sb.Append('"');
+                quoted = sb.ToString();
+            }
             psi.Arguments = string.IsNullOrEmpty(psi.Arguments) ? quoted : psi.Arguments + " " + quoted;
         }
 

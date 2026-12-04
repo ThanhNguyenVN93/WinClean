@@ -83,7 +83,10 @@ public static class DriverBackupService
         if (!string.IsNullOrWhiteSpace(manufacturer))
         {
             string m = manufacturer.ToLowerInvariant();
-            if (m.Contains(p) || p.Contains(m.Split(' ')[0])) return DriverCategory.OemLaptop;
+            string firstWord = m.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+            bool isGenericManufacturer = m.Contains("system manufacturer") || m.Contains("to be filled") || m.Contains("default string");
+            if (!isGenericManufacturer && (m.Contains(p) || (firstWord.Length >= 3 && p.Contains(firstWord))))
+                return DriverCategory.OemLaptop;
         }
         foreach (var brand in OemBrands)
             if (p.Contains(brand)) return DriverCategory.OemLaptop;
@@ -99,8 +102,14 @@ public static class DriverBackupService
         try
         {
             using var searcher = new ManagementObjectSearcher("SELECT Manufacturer FROM Win32_ComputerSystem");
-            foreach (ManagementObject mo in searcher.Get())
-                return mo["Manufacturer"]?.ToString()?.Trim() ?? "";
+            using var results = searcher.Get();
+            foreach (ManagementObject mo in results)
+            {
+                using (mo)
+                {
+                    return mo["Manufacturer"]?.ToString()?.Trim() ?? "";
+                }
+            }
         }
         catch { }
         return "";
@@ -217,7 +226,9 @@ public static class DriverBackupService
             Directory.CreateDirectory(destFolder);
         }
         catch { return false; }
-        return RunPnputilAction($"/export-driver \"{publishedName}\" \"{destFolder}\"");
+        string cleanDest = destFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (cleanDest.Length == 2 && cleanDest[1] == ':') cleanDest += @"\.";
+        return RunPnputilAction($"/export-driver \"{publishedName}\" \"{cleanDest}\"");
     }
 
     /// <summary>Thư mục gốc sao lưu driver — nằm trong thư mục sao lưu dùng chung của WinClean (xem BackupLocationService).</summary>

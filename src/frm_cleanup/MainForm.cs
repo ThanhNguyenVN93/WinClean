@@ -2,8 +2,11 @@ using frm_cleanup.Core;
 using frm_cleanup.Tabs;
 using frm_cleanup.UI;
 using Guna.UI2.WinForms;
+using System.IO.Pipes;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace frm_cleanup;
@@ -87,6 +90,20 @@ public partial class MainForm : Form
     private string _currentTab = "oneclick";
     private System.Windows.Forms.Timer _healthAlertTimer = null!;
     private readonly Dictionary<string, DateTime> _lastHealthAlertAt = new();
+    private CancellationTokenSource? _pipeCts;
+    private static void OpenExternalUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch { }
+    }
+
+    private bool _checkingForUpdate;
 
     public MainForm()
     {
@@ -95,7 +112,7 @@ public partial class MainForm : Form
         Task.Run(QuickSearchService.StartBackgroundInit); // chạy hẳn ngầm, không chờ gì lúc load form
         _tabMeta = BuildTabMeta();
 
-        Text = "WinClean v1.0.0";
+        Text = $"WinClean v{Core.UpdateService.CurrentVersion}";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Shield;
         Font = Theme.FontBase;
         ClientSize = new Size(1000, 640);
@@ -119,11 +136,14 @@ public partial class MainForm : Form
             UnregisterHotKey(Handle, HotkeyId);
             _healthAlertTimer.Stop();
             _healthAlertTimer.Dispose();
+            _pipeCts?.Cancel();
+            _pipeCts?.Dispose();
             _trayIcon.Visible = false;
             _trayIcon.Dispose();
         };
 
         StartHealthAlertTimer();
+        StartSingleInstancePipeListener();
 
         if (!string.IsNullOrWhiteSpace(Program.PendingScanFolder) && System.IO.Directory.Exists(Program.PendingScanFolder))
         {
@@ -173,7 +193,7 @@ public partial class MainForm : Form
 
         _trayIcon = new NotifyIcon
         {
-            Text = "WinClean v1.0.0",
+            Text = $"WinClean v{Core.UpdateService.CurrentVersion}",
             Icon = Icon ?? SystemIcons.Shield,
             ContextMenuStrip = trayMenu,
             Visible = true
@@ -181,10 +201,123 @@ public partial class MainForm : Form
         _trayIcon.DoubleClick += (_, _) => RestoreFromTray();
     }
 
+    private void StartSingleInstancePipeListener()
+    {
+        _pipeCts = new CancellationTokenSource();
+        var token = _pipeCts.Token;
+        _ = Task.Run(async () =>
+        {
+            while (!token.IsCancellationRequested)
+            {
+                try
+                {
+                    using var server = new NamedPipeServerStream(
+                        Program.SingleInstancePipeName, PipeDirection.In, 1,
+                        PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                    await server.WaitForConnectionAsync(token);
+                    using var reader = new System.IO.StreamReader(server, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
+                    var buf = new char[4096];
+                    int totalRead = 0;
+                    while (totalRead < buf.Length)
+                    {
+                        int n = await reader.ReadAsync(buf.AsMemory(totalRead, buf.Length - totalRead), token);
+                        if (n == 0) break;
+                        totalRead += n;
+                    }
+                    string msg = new string(buf, 0, totalRead);
+                    if (IsDisposed || token.IsCancellationRequested) break;
+                    if (!IsHandleCreated) continue;
+
+                    try
+                    {
+                        BeginInvoke(() =>
+                        {
+                            if (IsDisposed) return;
+                            RestoreFromTray();
+                            if (msg.StartsWith("SCAN:", StringComparison.Ordinal))
+                            {
+                                string folder = msg[5..];
+                                if (!string.IsNullOrWhiteSpace(folder) && System.IO.Directory.Exists(folder))
+                                {
+                                    SwitchTab("duplicates");
+                                    Tabs.TabDuplicateFiles.RequestScan?.Invoke(folder);
+                                }
+                            }
+                        });
+                    }
+                    catch (ObjectDisposedException) { break; }
+                    catch (InvalidOperationException) { }
+                }
+                catch (OperationCanceledException) { break; }
+                catch (ObjectDisposedException) { break; }
+                catch
+                {
+                    if (token.IsCancellationRequested) break;
+                    try { await Task.Delay(200, token).ConfigureAwait(false); }
+                    catch (OperationCanceledException) { break; }
+                    catch (ObjectDisposedException) { break; }
+                }
+            }
+        }, token);
+    }
+
+    private async Task CheckForUpdatesInteractiveAsync()
+    {
+        if (_checkingForUpdate) return;
+        _checkingForUpdate = true;
+        try
+        {
+            ReleaseInfo? release;
+            BusyIndicator.Show();
+            try { release = await Core.UpdateService.CheckForUpdateAsync(); }
+            finally { BusyIndicator.Hide(); }
+            if (IsDisposed) return;
+
+            if (release == null)
+            {
+                MessageBox.Show(
+                    Strings.T($"Bạn đang dùng bản mới nhất (v{Core.UpdateService.CurrentVersion}).", $"You are using the latest version (v{Core.UpdateService.CurrentVersion})."),
+                    Strings.T("Kiểm tra cập nhật", "Check for Updates"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            var confirm = MessageBox.Show(
+                Strings.T(
+                    $"Đã có phiên bản mới {release.TagName} (hiện tại: v{Core.UpdateService.CurrentVersion}).\nTải về, kiểm tra SHA-256 và cập nhật ngay?",
+                    $"A new version {release.TagName} is available (current: v{Core.UpdateService.CurrentVersion}).\nDownload, verify SHA-256, and update now?"),
+                Strings.T("Kiểm tra cập nhật", "Check for Updates"), MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (confirm != DialogResult.Yes) return;
+
+            string stagedExe;
+            BusyIndicator.Show();
+            try { stagedExe = await Core.UpdateService.DownloadAndStageUpdateAsync(release); }
+            finally { BusyIndicator.Hide(); }
+            if (IsDisposed) return;
+
+            Core.UpdateService.ApplyStagedUpdateAndRestart(stagedExe);
+            _pipeCts?.Cancel();
+            _forceExit = true;
+            Close();
+        }
+        catch (Exception ex)
+        {
+            if (!IsDisposed)
+                MessageBox.Show(
+                    Strings.T($"Không thể kiểm tra/cập nhật: {ex.Message}", $"Could not check/apply update: {ex.Message}"),
+                    Strings.T("Kiểm tra cập nhật", "Check for Updates"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally
+        {
+            _checkingForUpdate = false;
+        }
+    }
+
     private void RestoreFromTray()
     {
+        ShowInTaskbar = true;
         Show();
-        WindowState = FormWindowState.Normal;
+        if (WindowState == FormWindowState.Minimized)
+            WindowState = FormWindowState.Normal;
         Activate();
     }
 
@@ -275,7 +408,7 @@ public partial class MainForm : Form
 
     private void OnMainFormClosing(object? sender, FormClosingEventArgs e)
     {
-        if (_diskScanInProgress && e.CloseReason == CloseReason.UserClosing)
+        if (!_forceExit && _diskScanInProgress && e.CloseReason == CloseReason.UserClosing)
         {
             var confirm = MessageBox.Show(
                 Strings.T("Đang quét ổ đĩa. Thoát bây giờ sẽ hủy việc quét. Vẫn thoát?", "A disk scan is in progress. Exiting now will cancel it. Exit anyway?"),
@@ -309,10 +442,13 @@ public partial class MainForm : Form
 
     private void RebuildLayout()
     {
+        var oldControls = Controls.Cast<Control>().ToList();
         Controls.Clear();
         _navItems.Clear();
+        _navGroups.Clear();
         foreach (var p in _tabPanels.Values) p.Dispose();
         _tabPanels.Clear();
+        foreach (var c in oldControls) c.Dispose();
 
         var sidebar = BuildSidebar();
         var main = BuildMainArea();
@@ -513,7 +649,7 @@ public partial class MainForm : Form
         };
         var ver = new Label
         {
-            Text = "v1.0.0",
+            Text = $"v{Core.UpdateService.CurrentVersion}",
             Font = Theme.FontSmall,
             ForeColor = Color.FromArgb(0x3d, 0x6a, 0x8a),
             AutoSize = true,
@@ -693,13 +829,17 @@ public partial class MainForm : Form
 
         var itemAbout = new ToolStripMenuItem(Strings.T("ℹ️ Giới thiệu", "ℹ️ About")) { ForeColor = Theme.TitleText };
         itemAbout.Click += (_, _) => MessageBox.Show(
-            Strings.T("WinClean v1.0.0\nTác giả: ThanhCode93\n\nCông cụ dọn dẹp và tối ưu hóa Windows.", "WinClean v1.0.0\nAuthor: ThanhCode93\n\nA Windows cleanup and optimization tool."),
+            Strings.T($"WinClean v{Core.UpdateService.CurrentVersion}\nTác giả: ThanhCode93\n\nCông cụ dọn dẹp và tối ưu hóa Windows.", $"WinClean v{Core.UpdateService.CurrentVersion}\nAuthor: ThanhCode93\n\nA Windows cleanup and optimization tool."),
             Strings.T("Giới thiệu", "About"), MessageBoxButtons.OK, MessageBoxIcon.Information);
 
         var itemCheckUpdate = new ToolStripMenuItem(Strings.T("🔄 Kiểm tra cập nhật", "🔄 Check for Updates")) { ForeColor = Theme.TitleText };
-        itemCheckUpdate.Click += (_, _) => MessageBox.Show(
-            Strings.T("Bạn đang dùng bản mới nhất (v1.0.0).", "You are using the latest version (v1.0.0)."),
-            Strings.T("Kiểm tra cập nhật", "Check for Updates"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+        itemCheckUpdate.Click += async (_, _) => await CheckForUpdatesInteractiveAsync();
+
+        var itemReportIssue = new ToolStripMenuItem(Strings.T("🐛 Báo lỗi (GitHub Issues)", "🐛 Report Issue (GitHub)")) { ForeColor = Theme.TitleText };
+        itemReportIssue.Click += (_, _) => OpenExternalUrl("https://github.com/ThanhNguyenVN93/WinClean/issues");
+
+        var itemDonate = new ToolStripMenuItem(Strings.T("❤️ Ủng hộ tác giả", "❤️ Donate")) { ForeColor = Theme.TitleText };
+        itemDonate.Click += (_, _) => OpenExternalUrl("http://nguyenthanhdev.com/donate");
 
         appMenu.Items.Add(itemRestoreCenter);
         appMenu.Items.Add(new ToolStripSeparator());
@@ -709,6 +849,9 @@ public partial class MainForm : Form
         appMenu.Items.Add(new ToolStripSeparator());
         appMenu.Items.Add(itemAbout);
         appMenu.Items.Add(itemCheckUpdate);
+        appMenu.Items.Add(new ToolStripSeparator());
+        appMenu.Items.Add(itemReportIssue);
+        appMenu.Items.Add(itemDonate);
 
         author.Click += (_, _) => appMenu.Show(author, new Point(0, author.Height));
 

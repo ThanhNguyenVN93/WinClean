@@ -116,7 +116,7 @@ public static class UninstallerService
                     if (pid == currentPid) continue;
                     try
                     {
-                        var proc = Process.GetProcessById(pid);
+                        using var proc = Process.GetProcessById(pid);
                         if (ProtectedProcessNames.Contains(proc.ProcessName)) continue;
                         proc.Kill();
                         proc.WaitForExit(3000);
@@ -309,9 +309,13 @@ public static class UninstallerService
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
         };
 
-        string? parent = Path.GetDirectoryName(deletedPath);
+        string normalized = deletedPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string? parent = Path.GetDirectoryName(normalized);
         while (!string.IsNullOrWhiteSpace(parent) && Directory.Exists(parent))
         {
             if (protectedRoots.Any(r => string.Equals(r, parent, StringComparison.OrdinalIgnoreCase)))
@@ -384,14 +388,17 @@ public static class UninstallerService
 
             // Shortcut (.lnk) rác ở Start Menu / Desktop - quét thêm 1 cấp con vì shortcut thường nằm
             // trong thư mục con theo tên nhà phát hành (vd Start Menu\Programs\VS Revo Group\Revo Uninstaller Pro.lnk).
+            string commonStartMenu = Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu);
+            string userStartMenu = Environment.GetFolderPath(Environment.SpecialFolder.StartMenu);
             var shortcutRoots = new List<string>
             {
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu), "Programs"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs"),
+                string.IsNullOrWhiteSpace(commonStartMenu) ? "" : Path.Combine(commonStartMenu, "Programs"),
+                string.IsNullOrWhiteSpace(userStartMenu) ? "" : Path.Combine(userStartMenu, "Programs"),
                 Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory),
                 Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
             };
 
+            var matchedShortcutDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             void ScanShortcutFolder(string folder)
             {
                 if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return;
@@ -399,12 +406,15 @@ public static class UninstallerService
                 {
                     foreach (var entry in Directory.EnumerateFileSystemEntries(folder))
                     {
-                        var name = Path.GetFileNameWithoutExtension(entry);
                         bool isDir = Directory.Exists(entry);
                         bool isLnk = !isDir && entry.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase);
                         if (!isDir && !isLnk) continue;
+                        var name = isDir ? Path.GetFileName(entry) : Path.GetFileNameWithoutExtension(entry);
                         if (name.Contains(appName, StringComparison.OrdinalIgnoreCase))
+                        {
                             items.Add(new LeftoverItem { Path = entry, IsFile = isLnk });
+                            if (isDir) matchedShortcutDirs.Add(entry);
+                        }
                     }
                 }
                 catch
@@ -420,7 +430,10 @@ public static class UninstallerService
                 try
                 {
                     foreach (var subDir in Directory.EnumerateDirectories(shortcutRoot))
-                        ScanShortcutFolder(subDir);
+                    {
+                        if (!matchedShortcutDirs.Contains(subDir))
+                            ScanShortcutFolder(subDir);
+                    }
                 }
                 catch
                 {

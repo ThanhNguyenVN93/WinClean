@@ -79,7 +79,15 @@ public static class QuickSearchService
     {
         try
         {
-            if (Process.GetProcessesByName("Everything").Length > 0) return;
+            var existing = Process.GetProcessesByName("Everything");
+            try
+            {
+                if (existing.Length > 0) return;
+            }
+            finally
+            {
+                foreach (var p in existing) p.Dispose();
+            }
 
             string? dir = Path.GetDirectoryName(_everythingEsPath);
             if (string.IsNullOrEmpty(dir)) return;
@@ -141,9 +149,10 @@ public static class QuickSearchService
     public static List<QuickSearchResult> SearchViaEverything(string query, CancellationToken token)
     {
         var results = new List<QuickSearchResult>();
+        string safeQuery = System.Text.RegularExpressions.Regex.Replace(query.Replace("\"", ""), @"(\\+)$", "$1$1");
         var psi = new ProcessStartInfo(_everythingEsPath!)
         {
-            Arguments = $"-n {MaxResults} -full-path-and-name \"{query}\"",
+            Arguments = $"-n {MaxResults} -full-path-and-name \"{safeQuery}\"",
             UseShellExecute = false,
             RedirectStandardOutput = true,
             StandardOutputEncoding = new UTF8Encoding(false, false),
@@ -187,6 +196,12 @@ public static class QuickSearchService
                 foreach (var sub in subDirs)
                 {
                     if (token.IsCancellationRequested) { _ownIndex = list; return; }
+                    try
+                    {
+                        if ((File.GetAttributes(sub) & FileAttributes.ReparsePoint) != 0) continue;
+                    }
+                    catch { continue; }
+
                     string name = Path.GetFileName(sub);
                     if (name is "$RECYCLE.BIN" or "System Volume Information") continue;
 
@@ -274,8 +289,9 @@ public static class QuickSearchService
 
     public static List<QuickSearchResult> SearchOwnIndex(string query)
     {
-        if (_ownIndex == null) return new List<QuickSearchResult>();
-        return _ownIndex
+        var index = _ownIndex;
+        if (index == null) return new List<QuickSearchResult>();
+        return index
             .Where(r => r.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
             .Take(MaxResults)
             .ToList();

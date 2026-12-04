@@ -59,8 +59,19 @@ public static class SoftwareUpdateService
         };
 
         using var proc = new Process { StartInfo = psi };
-        proc.OutputDataReceived += (_, e) => { if (e.Data != null) onLine(e.Data); };
-        proc.ErrorDataReceived += (_, e) => { if (e.Data != null) onLine(e.Data); };
+        var lineLock = new object();
+        var outEof = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var errEof = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        proc.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data == null) outEof.TrySetResult(true);
+            else lock (lineLock) onLine(e.Data);
+        };
+        proc.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data == null) errEof.TrySetResult(true);
+            else lock (lineLock) onLine(e.Data);
+        };
         proc.Start();
         proc.BeginOutputReadLine();
         proc.BeginErrorReadLine();
@@ -73,8 +84,11 @@ public static class SoftwareUpdateService
                 break;
             }
         }
-        proc.WaitForExit();
-        return proc.ExitCode;
+        if (!proc.HasExited)
+            proc.WaitForExit(3000);
+        if (!token.IsCancellationRequested)
+            Task.WhenAll(outEof.Task, errEof.Task).Wait(3000);
+        return proc.HasExited ? proc.ExitCode : -1;
     }
 
     public static string RunWingetCapture(string args, CancellationToken token)
@@ -115,7 +129,7 @@ public static class SoftwareUpdateService
     private static void RecheckMissedUpdates(List<SoftwareUpdateInfo> updates, HashSet<string> seenIds, Action<string>? onLine, CancellationToken token, bool includeBeta)
     {
         var rawInstalled = RunWingetCapture("list --accept-source-agreements", token);
-        var installed = ParseUpgradeOutput(rawInstalled, includeBeta: true); // bảng "list" cùng cấu trúc cột Name/Id/Version[/Available]/Source
+        var installed = ParseUpgradeOutput(rawInstalled, includeBeta: true, requireAvailable: false);
         var toRecheck = installed.Where(p => !seenIds.Contains(p.Id) && !string.IsNullOrWhiteSpace(p.Id)).ToList();
         if (toRecheck.Count == 0) return;
 
@@ -129,14 +143,22 @@ public static class SoftwareUpdateService
             try
             {
                 if (token.IsCancellationRequested) return new List<SoftwareUpdateInfo>();
-                string raw = RunWingetCapture($"list --id \"{pkg.Id}\" --exact --accept-source-agreements", token);
-                return ParseUpgradeOutput(raw, includeBeta);
+                string raw = RunWingetCapture($"upgrade --id \"{pkg.Id}\" --exact --accept-source-agreements", token);
+                return ParseUpgradeOutput(raw, includeBeta, requireAvailable: true);
             }
             catch { return new List<SoftwareUpdateInfo>(); }
             finally { gate.Release(); }
-        }, token)).ToArray();
+        }, CancellationToken.None)).ToArray();
 
-        Task.WaitAll(tasks, token);
+        try
+        {
+            Task.WaitAll(tasks, token);
+        }
+        finally
+        {
+            // Ensure all already-started tasks exit their finally { gate.Release(); } before disposing gate.
+            try { Task.WaitAll(tasks); } catch { }
+        }
 
         foreach (var found in tasks.SelectMany(t => t.Result))
         {
@@ -204,7 +226,7 @@ public static class SoftwareUpdateService
     }
 
     /// <summary>Parse bảng text của "winget upgrade"/"winget list" — xác định vị trí cột từ dòng header (Name/Id/Version/Available/Source).</summary>
-    public static List<SoftwareUpdateInfo> ParseUpgradeOutput(string rawOutput, bool includeBeta = false)
+    public static List<SoftwareUpdateInfo> ParseUpgradeOutput(string rawOutput, bool includeBeta = false, bool requireAvailable = false)
     {
         var result = new List<SoftwareUpdateInfo>();
         string clean = AnsiEscape.Replace(rawOutput, "");
@@ -248,7 +270,7 @@ public static class SoftwareUpdateService
             string source = (posSource > 0 && line.Length > posSource) ? Slice(line, posSource, line.Length) : "";
 
             if (string.IsNullOrWhiteSpace(id)) continue;
-            if (hasAvailable && string.IsNullOrWhiteSpace(available)) continue; // "list" trả cả gói không có bản mới — chỉ giữ gói thực sự có Available
+            if ((hasAvailable || requireAvailable) && string.IsNullOrWhiteSpace(available)) continue;
             if (!includeBeta && IsPreReleaseChannel(name.Trim(), id.Trim())) continue;
 
             result.Add(new SoftwareUpdateInfo

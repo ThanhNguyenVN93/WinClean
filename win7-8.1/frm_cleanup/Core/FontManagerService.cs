@@ -111,27 +111,25 @@ public static class FontManagerService
     public static bool RemoveFont(FontEntry entry)
     {
         if (entry.IsProtected) return false;
-        bool ok = true;
-        try
-        {
-            using var baseKey = RegistryKey.OpenBaseKey(entry.Hive, RegistryView.Default);
-            using var fontsKey = baseKey.OpenSubKey(FontsSubKey, true);
-            fontsKey?.DeleteValue(entry.ValueName, false);
-        }
-        catch
-        {
-            ok = false;
-        }
-
         try
         {
             if (File.Exists(entry.FilePath)) File.Delete(entry.FilePath);
         }
         catch
         {
-            ok = false;
+            return false;
         }
 
-        return ok;
+        try
+        {
+            using var baseKey = RegistryKey.OpenBaseKey(entry.Hive, RegistryView.Default);
+            using var fontsKey = baseKey.OpenSubKey(FontsSubKey, true);
+            fontsKey?.DeleteValue(entry.ValueName, false);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 }

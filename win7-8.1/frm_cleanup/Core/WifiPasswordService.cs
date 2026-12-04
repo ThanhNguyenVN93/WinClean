@@ -44,7 +44,7 @@ public static class WifiPasswordService
     [DllImport("wlanapi.dll")]
     private static extern void WlanFreeMemory(IntPtr pMemory);
 
-    [StructLayout(LayoutKind.Sequential)]
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct WLAN_INTERFACE_INFO
     {
         public Guid InterfaceGuid;
@@ -53,7 +53,7 @@ public static class WifiPasswordService
         public uint isState;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct WLAN_PROFILE_INFO
     {
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = WLAN_MAX_NAME_LENGTH)]

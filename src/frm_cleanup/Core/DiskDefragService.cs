@@ -23,9 +23,21 @@ public static class DiskDefragService
             StandardErrorEncoding = Encoding.UTF8,
         };
         using var proc = Process.Start(psi)!;
+        var errTask = proc.StandardError.ReadToEndAsync();
         string output = proc.StandardOutput.ReadToEnd();
-        string error = proc.StandardError.ReadToEnd();
-        if (timeoutMs > 0) proc.WaitForExit(timeoutMs); else proc.WaitForExit();
+        if (timeoutMs > 0)
+        {
+            if (!proc.WaitForExit(timeoutMs))
+            {
+                try { proc.Kill(); } catch { }
+                return (-1, output, "");
+            }
+        }
+        else
+        {
+            proc.WaitForExit();
+        }
+        string error = errTask.GetAwaiter().GetResult();
         return (proc.ExitCode, output, error);
     }
 

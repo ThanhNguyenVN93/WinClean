@@ -60,7 +60,9 @@ internal static class TabSoftwareHealth
                 Padding = new Padding(10, 10, 10, 10),
                 Margin = lastTile ? new Padding(0, 0, 0, 10) : new Padding(0, 0, 10, 10),
             };
-            lblValue = new Label { Dock = DockStyle.Top, Height = 32, Font = new Font(Theme.FontCardTitle.FontFamily, 14f, FontStyle.Bold), ForeColor = Theme.TitleText, Text = "-", AutoEllipsis = true };
+            var valueFont = new Font(Theme.FontCardTitle.FontFamily, 14f, FontStyle.Bold);
+            root.Disposed += (_, _) => valueFont.Dispose();
+            lblValue = new Label { Dock = DockStyle.Top, Height = 32, Font = valueFont, ForeColor = Theme.TitleText, Text = "-", AutoEllipsis = true };
             lblCaption = new Label { Dock = DockStyle.Top, Height = 20, Font = Theme.FontSmall, ForeColor = Theme.MutedText, Text = caption, AutoEllipsis = true };
             tile.Controls.Add(lblValue);
             tile.Controls.Add(lblCaption);
@@ -90,17 +92,18 @@ internal static class TabSoftwareHealth
         var trendChart = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
         trendCard.Controls.Add(trendChart);
 
+        var cachedHistory = SoftwareHealthService.LoadHistory().TakeLast(30).ToList();
+
         trendChart.Paint += (_, e) =>
         {
-            var history = SoftwareHealthService.LoadHistory().TakeLast(30).ToList();
+            var history = cachedHistory;
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             int w = trendChart.Width, h = trendChart.Height;
             if (history.Count < 2 || w <= 0 || h <= 0)
             {
-                using var f = Theme.FontSmall;
                 using var b = new SolidBrush(Theme.MutedText);
-                g.DrawString(Strings.T("Chưa đủ dữ liệu — quay lại sau vài ngày để xem xu hướng.", "Not enough data yet — check back in a few days to see the trend."), f, b, 4, h / 2f - 8);
+                g.DrawString(Strings.T("Chưa đủ dữ liệu — quay lại sau vài ngày để xem xu hướng.", "Not enough data yet — check back in a few days to see the trend."), Theme.FontSmall, b, 4, h / 2f - 8);
                 return;
             }
 
@@ -142,7 +145,9 @@ internal static class TabSoftwareHealth
 
         void RenderTips(System.Collections.Generic.List<string> tips)
         {
+            var oldTips = tipsPanel.Controls.Cast<Control>().ToList();
             tipsPanel.Controls.Clear();
+            foreach (var c in oldTips) c.Dispose();
             foreach (var tip in tips)
             {
                 tipsPanel.Controls.Add(new Label
@@ -157,36 +162,51 @@ internal static class TabSoftwareHealth
             }
         }
 
+        bool isRefreshing = false;
         async void RefreshNow()
         {
-            if (root.IsDisposed) return;
+            if (root.IsDisposed || isRefreshing) return;
+            isRefreshing = true;
             btnRefresh.Enabled = false;
             lblScoreDesc.Text = Strings.T("Đang quét Windows Update, Autoruns...", "Scanning Windows Update, Autoruns...");
 
-            var report = await SoftwareHealthService.ComputeAsync();
-            if (root.IsDisposed) return;
+            try
+            {
+                var report = await SoftwareHealthService.ComputeAsync();
+                if (root.IsDisposed) return;
 
-            lblScoreNum.Text = report.Score.ToString();
-            lblScoreNum.ForeColor = ScoreColor(report.Score);
-            lblScoreDesc.Text = report.Score >= 80
-                ? Strings.T("Phần mềm hệ thống đang ở trạng thái tốt.", "Your system software is in good shape.")
-                : report.Score >= 50
-                    ? Strings.T("Có vài điểm cần lưu ý, xem gợi ý bên dưới.", "A few things need attention — see suggestions below.")
-                    : Strings.T("Cần xử lý sớm, xem gợi ý bên dưới.", "Needs attention soon — see suggestions below.");
+                lblScoreNum.Text = report.Score.ToString();
+                lblScoreNum.ForeColor = ScoreColor(report.Score);
+                lblScoreDesc.Text = report.Score >= 80
+                    ? Strings.T("Phần mềm hệ thống đang ở trạng thái tốt.", "Your system software is in good shape.")
+                    : report.Score >= 50
+                        ? Strings.T("Có vài điểm cần lưu ý, xem gợi ý bên dưới.", "A few things need attention — see suggestions below.")
+                        : Strings.T("Cần xử lý sớm, xem gợi ý bên dưới.", "Needs attention soon — see suggestions below.");
 
-            lblUpdateValue.Text = report.DaysSinceLastUpdate < 0 ? Strings.T("Không rõ", "Unknown") : Strings.T($"{report.DaysSinceLastUpdate} ngày trước", $"{report.DaysSinceLastUpdate}d ago");
-            lblUpdateValue.ForeColor = ScoreColor(report.UpdateScore);
+                lblUpdateValue.Text = report.DaysSinceLastUpdate < 0 ? Strings.T("Không rõ", "Unknown") : Strings.T($"{report.DaysSinceLastUpdate} ngày trước", $"{report.DaysSinceLastUpdate}d ago");
+                lblUpdateValue.ForeColor = ScoreColor(report.UpdateScore);
 
-            lblAutorunsValue.Text = $"{report.UnsignedAutorunsCount}/{report.TotalAutorunsCount}";
-            lblAutorunsValue.ForeColor = ScoreColor(report.AutorunsScore);
+                lblAutorunsValue.Text = $"{report.UnsignedAutorunsCount}/{report.TotalAutorunsCount}";
+                lblAutorunsValue.ForeColor = ScoreColor(report.AutorunsScore);
 
-            lblRebootValue.Text = report.PendingReboot ? Strings.T("Có", "Yes") : Strings.T("Không", "No");
-            lblRebootValue.ForeColor = ScoreColor(report.RebootScore);
+                lblRebootValue.Text = report.PendingReboot ? Strings.T("Có", "Yes") : Strings.T("Không", "No");
+                lblRebootValue.ForeColor = ScoreColor(report.RebootScore);
 
-            RenderTips(report.Tips);
-            AppDataService.WriteLog("SoftwareHealth", "Scan", $"score={report.Score}");
-            trendChart.Invalidate();
-            btnRefresh.Enabled = true;
+                RenderTips(report.Tips);
+                AppDataService.WriteLog("SoftwareHealth", "Scan", $"score={report.Score}");
+                cachedHistory = SoftwareHealthService.LoadHistory().TakeLast(30).ToList();
+                trendChart.Invalidate();
+            }
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    lblScoreDesc.Text = Strings.T($"Lỗi khi quét: {ex.Message}", $"Scan error: {ex.Message}");
+            }
+            finally
+            {
+                isRefreshing = false;
+                if (!root.IsDisposed) btnRefresh.Enabled = true;
+            }
         }
 
         btnRefresh.Click += (_, _) => RefreshNow();

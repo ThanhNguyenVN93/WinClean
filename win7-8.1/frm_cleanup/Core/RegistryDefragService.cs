@@ -54,19 +54,27 @@ public static class RegistryDefragService
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     private static extern bool MoveFileEx(string lpExistingFileName, string? lpNewFileName, int dwFlags);
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr hObject);
+
     [DllImport("kernel32.dll")]
     private static extern IntPtr GetCurrentProcess();
 
     private static bool TryEnableRestorePrivilege()
     {
+        IntPtr tokenHandle = IntPtr.Zero;
         try
         {
-            if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out var tokenHandle)) return false;
+            if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out tokenHandle)) return false;
             if (!LookupPrivilegeValue(null, "SeRestorePrivilege", out var luid)) return false;
             var tp = new TOKEN_PRIVILEGES { PrivilegeCount = 1, Privileges = new LUID_AND_ATTRIBUTES { Luid = luid, Attributes = SE_PRIVILEGE_ENABLED } };
             return AdjustTokenPrivileges(tokenHandle, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero) && Marshal.GetLastWin32Error() == 0;
         }
         catch { return false; }
+        finally
+        {
+            if (tokenHandle != IntPtr.Zero) CloseHandle(tokenHandle);
+        }
     }
 
     private static (int ExitCode, string Output, string Error) RunRegExe(string args)
@@ -81,9 +89,10 @@ public static class RegistryDefragService
             StandardErrorEncoding = Encoding.UTF8,
         };
         using var proc = Process.Start(psi)!;
+        var errTask = proc.StandardError.ReadToEndAsync();
         string output = proc.StandardOutput.ReadToEnd();
-        string error = proc.StandardError.ReadToEnd();
         proc.WaitForExit();
+        string error = errTask.GetAwaiter().GetResult();
         return (proc.ExitCode, output, error);
     }
 
@@ -140,7 +149,15 @@ public static class RegistryDefragService
         }
         catch { /* không đọc được size gốc, vẫn tiếp tục - không chặn */ }
 
-        string tempCompacted = Path.Combine(Path.GetTempPath(), $"wc_hive_{Guid.NewGuid():N}.hiv");
+        string tempDir = Path.GetTempPath();
+        string? hiveRoot = Path.GetPathRoot(hiveFile);
+        if (!string.IsNullOrEmpty(hiveRoot) && !string.Equals(Path.GetPathRoot(tempDir), hiveRoot, StringComparison.OrdinalIgnoreCase))
+        {
+            // MoveFileEx / PendingFileRenameOperations cannot rename across volumes at boot; stage on the hive's volume.
+            string winTemp = Path.Combine(hiveRoot, "Windows", "Temp");
+            tempDir = Directory.Exists(winTemp) ? winTemp : (Path.GetDirectoryName(hiveFile) ?? hiveRoot);
+        }
+        string tempCompacted = Path.Combine(tempDir, $"wc_hive_{Guid.NewGuid():N}.hiv");
         try { File.Delete(tempCompacted); } catch { }
 
         var (exitCode, _, error) = RunRegExe($"save {keyName} \"{tempCompacted}\" /y");
@@ -201,7 +218,8 @@ public static class RegistryDefragService
 
             var existing = key.GetValue("PendingFileRenameOperations") as string[] ?? Array.Empty<string>();
             string ntSource = @"\??\" + sourcePath;
-            string ntDest = @"\??\" + destPath;
+            // Prefix '!' tells smss.exe to replace an existing destination file (MOVEFILE_REPLACE_EXISTING).
+            string ntDest = @"!\??\" + destPath;
             var updated = new string[existing.Length + 2];
             Array.Copy(existing, updated, existing.Length);
             updated[^2] = ntSource;

@@ -304,7 +304,7 @@ public static class SystemInfoService
 
     private static string ParseWmiDate(string? wmiDate)
     {
-        if (string.IsNullOrEmpty(wmiDate) || wmiDate.Length < 8) return "";
+        if (wmiDate == null || wmiDate.Length < 8) return "";
         try
         {
             string y = wmiDate[..4], m = wmiDate[4..6], d = wmiDate[6..8];

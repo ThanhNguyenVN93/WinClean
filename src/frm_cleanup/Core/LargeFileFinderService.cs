@@ -26,17 +26,7 @@ public static class LargeFileFinderService
             {
                 if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) continue;
 
-                IEnumerable<string> files;
-                try
-                {
-                    files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories);
-                }
-                catch
-                {
-                    continue;
-                }
-
-                foreach (var file in files)
+                foreach (var file in AppDataService.SafeEnumerateFiles(root, "*", ct))
                 {
                     ct.ThrowIfCancellationRequested();
                     try

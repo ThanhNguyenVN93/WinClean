@@ -154,6 +154,7 @@ internal static class TabTemp
         void SetBusy(bool busy)
         {
             btnScan.Enabled = !busy;
+            btnDefault.Enabled = !busy;
             btnSelectAll.Enabled = !busy && items.Count > 0;
             btnDeselectAll.Enabled = !busy && items.Count > 0;
             btnClean.Enabled = !busy && items.Any(i => i.IsSelected);

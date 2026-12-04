@@ -101,10 +101,21 @@ internal static class TabAutoruns
         {
             btnScan.Enabled = false;
             lblOverallStatus.Text = Strings.T("Đang quét toàn bộ nguồn tự khởi động...", "Scanning all autostart sources...");
-            entries = await AutorunsService.GetAllAsync();
-            if (root.IsDisposed) return;
-            PopulateAll();
-            btnScan.Enabled = true;
+            try
+            {
+                entries = await AutorunsService.GetAllAsync();
+                if (root.IsDisposed) return;
+                PopulateAll();
+            }
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    lblOverallStatus.Text = Strings.T($"Lỗi khi quét: {ex.Message}", $"Scan error: {ex.Message}");
+            }
+            finally
+            {
+                if (!root.IsDisposed) btnScan.Enabled = true;
+            }
         }
 
         foreach (var (category, viLabel, enLabel, canDisable, canDelete) in Tabs)

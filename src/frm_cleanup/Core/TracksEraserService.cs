@@ -385,7 +385,7 @@ public static class TracksEraserService
 
             long len = fi.Length;
 
-            if (backupSqlite && (path.EndsWith(".sqlite", StringComparison.OrdinalIgnoreCase) || path.EndsWith("History", StringComparison.OrdinalIgnoreCase)))
+            if (backupSqlite)
             {
                 // Verify exclusive access before creating backup so locked browser DBs do not leave stale .bak files
                 using (var _ = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
@@ -471,12 +471,27 @@ public static class TracksEraserService
             if (!TryParseRegistryPath(fullPath, out var hive, out var sub)) return 0;
             using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Default);
             using var k = baseKey.OpenSubKey(sub, false);
-            return k?.GetValueNames().Length ?? 0;
+            return k == null ? 0 : CountValuesRecursive(k);
         }
         catch
         {
             return 0;
         }
+    }
+
+    private static int CountValuesRecursive(RegistryKey key)
+    {
+        int count = key.GetValueNames().Length;
+        foreach (var subName in key.GetSubKeyNames())
+        {
+            try
+            {
+                using var sub = key.OpenSubKey(subName, false);
+                if (sub != null) count += CountValuesRecursive(sub);
+            }
+            catch { }
+        }
+        return count;
     }
 
     private static int ClearRegistryValues(string fullPath)
@@ -486,23 +501,35 @@ public static class TracksEraserService
             if (!TryParseRegistryPath(fullPath, out var hive, out var sub)) return 0;
             using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Default);
             using var k = baseKey.OpenSubKey(sub, true);
-            if (k == null) return 0;
-
-            int count = 0;
-            foreach (var v in k.GetValueNames())
-            {
-                try
-                {
-                    k.DeleteValue(v, false);
-                    count++;
-                }
-                catch { }
-            }
-            return count;
+            return k == null ? 0 : ClearValuesRecursive(k);
         }
         catch
         {
             return 0;
         }
+    }
+
+    private static int ClearValuesRecursive(RegistryKey key)
+    {
+        int count = 0;
+        foreach (var v in key.GetValueNames())
+        {
+            try
+            {
+                key.DeleteValue(v, false);
+                count++;
+            }
+            catch { }
+        }
+        foreach (var subName in key.GetSubKeyNames())
+        {
+            try
+            {
+                using var sub = key.OpenSubKey(subName, true);
+                if (sub != null) count += ClearValuesRecursive(sub);
+            }
+            catch { }
+        }
+        return count;
     }
 }

@@ -22,8 +22,9 @@ public static class SystemRestoreService
 {
     private static (int ExitCode, string Output, string Error) RunPowerShell(string command)
     {
+        string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(command));
         var psi = new ProcessStartInfo("powershell.exe",
-            $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"{command}\"")
+            $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}")
         {
             UseShellExecute = false,
             RedirectStandardOutput = true,
@@ -33,17 +34,18 @@ public static class SystemRestoreService
             StandardErrorEncoding = Encoding.UTF8,
         };
         using var proc = Process.Start(psi)!;
+        var errTask = proc.StandardError.ReadToEndAsync();
         string output = proc.StandardOutput.ReadToEnd();
-        string error = proc.StandardError.ReadToEnd();
         proc.WaitForExit();
+        string error = errTask.GetAwaiter().GetResult();
         return (proc.ExitCode, output, error);
     }
 
     public static (bool Success, string Message) CreateRestorePoint(string description)
     {
-        string safeDesc = description.Replace("\"", "'");
+        string safeDesc = description.Replace("'", "''");
         var (exitCode, output, error) = RunPowerShell(
-            $"Checkpoint-Computer -Description \\\"{safeDesc}\\\" -RestorePointType MODIFY_SETTINGS");
+            $"Checkpoint-Computer -Description '{safeDesc}' -RestorePointType MODIFY_SETTINGS");
 
         if (exitCode == 0 && string.IsNullOrWhiteSpace(error))
             return (true, Strings.T("Đã tạo điểm khôi phục thành công.", "Restore point created successfully."));
@@ -130,13 +132,14 @@ public static class SystemRestoreService
     public static (bool Success, string Message) EnableProtection(string? drive = null)
     {
         drive ??= Path_GetSystemDriveLetter() + "\\";
-        var (exitCode, _, error) = RunPowerShell($"Enable-ComputerRestore -Drive '{drive}'");
+        string safeDrive = drive.Replace("'", "''");
+        var (exitCode, _, error) = RunPowerShell($"Enable-ComputerRestore -Drive '{safeDrive}'");
         if (exitCode == 0 && string.IsNullOrWhiteSpace(error))
             return (true, Strings.T($"Đã bật System Protection cho ổ {drive}.", $"Enabled System Protection for drive {drive}."));
 
         // Fallback: gọi thẳng WMI SystemRestore.Enable (hoạt động cả khi Enable-ComputerRestore bị ẩn/lỗi)
         var (exitCode2, _, error2) = RunPowerShell(
-            $"$sr = [WmiClass]'\\\\.\\root\\default:SystemRestore'; $sr.Enable('{drive}') | Out-Null");
+            $"$sr = [WmiClass]'\\\\.\\root\\default:SystemRestore'; $sr.Enable('{safeDrive}') | Out-Null");
         if (exitCode2 == 0 && string.IsNullOrWhiteSpace(error2))
             return (true, Strings.T($"Đã bật System Protection cho ổ {drive} (qua WMI).", $"Enabled System Protection for drive {drive} (via WMI)."));
 

@@ -23,8 +23,8 @@ public static class PerformanceModeService
     public const string PowerSaverGuid = "a1841308-3541-4fab-bc81-f71556f20b4a";
 
     private static readonly Regex PlanLineRegex = new(
-        @"Power Scheme GUID:\s*([0-9a-fA-F\-]{36})\s*\(([^)]*)\)\s*(\*)?",
-        RegexOptions.Compiled);
+        @"([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\s*\((.+)\)\s*(\*)?\s*$",
+        RegexOptions.Compiled | RegexOptions.Multiline);
 
     /// <summary>Liệt kê mọi Power Plan có trên máy (kể cả plan OEM thêm vào) qua "powercfg /list".</summary>
     public static Task<List<PowerPlanInfo>> GetAllPlansAsync() => Task.Run(() =>
@@ -59,9 +59,10 @@ public static class PerformanceModeService
 
     public static Task<bool> SetActiveSchemeAsync(string guid) => Task.Run(() =>
     {
+        if (!Guid.TryParse(guid, out var parsed)) return false;
         try
         {
-            var psi = new ProcessStartInfo("powercfg.exe", $"/setactive {guid}")
+            var psi = new ProcessStartInfo("powercfg.exe", $"/setactive {parsed:D}")
             {
                 CreateNoWindow = true,
                 UseShellExecute = false,

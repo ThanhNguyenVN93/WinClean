@@ -238,11 +238,13 @@ internal static class TabDiskHealth
         {
             BusyIndicator.Show();
             btnRefresh.Enabled = false;
+            chkAdvanced.Enabled = false;
             try
             {
                 grid.Rows.Clear();
                 ShowDiskDetail(null);
                 var disks = await DiskHealthService.GetDisksAsync(chkAdvanced.Checked);
+                if (root.IsDisposed) return;
 
                 if (disks.Count == 0)
                 {
@@ -287,7 +289,11 @@ internal static class TabDiskHealth
             }
             finally
             {
-                if (!root.IsDisposed) btnRefresh.Enabled = true;
+                if (!root.IsDisposed)
+                {
+                    btnRefresh.Enabled = true;
+                    chkAdvanced.Enabled = true;
+                }
                 BusyIndicator.Hide();
             }
         }

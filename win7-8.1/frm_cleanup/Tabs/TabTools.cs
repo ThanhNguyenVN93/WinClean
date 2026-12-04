@@ -111,6 +111,9 @@ internal static class TabTools
         {
             btnScan.Enabled = false;
             btnFix.Enabled = false;
+            btnSelectAll.Enabled = false;
+            btnDeselectAll.Enabled = false;
+            grid.Enabled = false;
             lblStatus.Text = Strings.T("Đang quét shortcut...", "Scanning shortcuts...");
             try
             {
@@ -120,9 +123,21 @@ internal static class TabTools
                 lblStatus.Text = Strings.T($"Tìm thấy {items.Count} shortcut lỗi.", $"Found {items.Count} invalid shortcuts.");
             }
             catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    lblStatus.Text = Strings.T($"Lỗi khi quét: {ex.Message}", $"Scan error: {ex.Message}");
+            }
             finally
             {
-                if (!root.IsDisposed) btnScan.Enabled = true;
+                if (!root.IsDisposed)
+                {
+                    btnScan.Enabled = true;
+                    btnSelectAll.Enabled = items.Count > 0;
+                    btnDeselectAll.Enabled = items.Count > 0;
+                    grid.Enabled = true;
+                    RefreshButtons();
+                }
             }
         };
 
@@ -133,14 +148,36 @@ internal static class TabTools
 
             btnFix.Enabled = false;
             btnScan.Enabled = false;
-            var (deleted, failed) = await SystemToolsService.DeleteShortcutsAsync(selected);
-            if (root.IsDisposed) return;
+            btnSelectAll.Enabled = false;
+            btnDeselectAll.Enabled = false;
+            grid.Enabled = false;
+            try
+            {
+                var (deleted, failed) = await SystemToolsService.DeleteShortcutsAsync(selected);
+                if (root.IsDisposed) return;
 
-            items.RemoveAll(i => i.IsSelected);
-            PopulateGrid();
-            AppDataService.WriteLog("Shortcuts", "Delete", $"Deleted {deleted}, Failed {failed}");
-            lblStatus.Text = Strings.T($"Đã xóa {deleted} shortcut lỗi (lỗi: {failed}).", $"Deleted {deleted} invalid shortcuts (failed: {failed}).");
-            btnScan.Enabled = true;
+                var deletedSet = selected.Where(s => !System.IO.File.Exists(s.ShortcutPath)).ToHashSet();
+                items.RemoveAll(i => deletedSet.Contains(i));
+                PopulateGrid();
+                AppDataService.WriteLog("Shortcuts", "Delete", $"Deleted {deleted}, Failed {failed}");
+                lblStatus.Text = Strings.T($"Đã xóa {deleted} shortcut lỗi (lỗi: {failed}).", $"Deleted {deleted} invalid shortcuts (failed: {failed}).");
+            }
+            catch (Exception ex)
+            {
+                if (!root.IsDisposed)
+                    lblStatus.Text = Strings.T($"Lỗi khi xóa: {ex.Message}", $"Delete error: {ex.Message}");
+            }
+            finally
+            {
+                if (!root.IsDisposed)
+                {
+                    btnScan.Enabled = true;
+                    btnSelectAll.Enabled = items.Count > 0;
+                    btnDeselectAll.Enabled = items.Count > 0;
+                    grid.Enabled = true;
+                    RefreshButtons();
+                }
+            }
         };
 
         root.Controls.Add(card);

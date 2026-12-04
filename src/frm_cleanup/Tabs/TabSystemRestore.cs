@@ -76,8 +76,12 @@ internal static class TabSystemRestore
 
         var lblProtection = new Label { Dock = DockStyle.Top, Height = 20, Font = Theme.FontSmall, ForeColor = Theme.MutedText, Visible = false };
 
+        bool isRefreshing = false;
         async Task RefreshListAsync()
         {
+            if (isRefreshing || root.IsDisposed) return;
+            isRefreshing = true;
+            btnRefresh.Enabled = false;
             StartBusy(Strings.T("⏳ Đang tải danh sách điểm khôi phục...", "⏳ Loading restore points..."));
             try
             {
@@ -94,7 +98,12 @@ internal static class TabSystemRestore
             }
             finally
             {
-                if (!root.IsDisposed) StopBusy();
+                isRefreshing = false;
+                if (!root.IsDisposed)
+                {
+                    btnRefresh.Enabled = true;
+                    StopBusy();
+                }
             }
         }
 
@@ -144,10 +153,21 @@ internal static class TabSystemRestore
         btnRefresh.Click += async (_, _) => await RefreshListAsync();
         btnOpenWizard.Click += (_, _) =>
         {
-            SystemRestoreService.OpenRestoreWizard();
-            AppDataService.WriteLog("SystemRestore", "OpenWizard", "");
+            try
+            {
+                SystemRestoreService.OpenRestoreWizard();
+                AppDataService.WriteLog("SystemRestore", "OpenWizard", "");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "System Restore", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         };
-        btnOpenSettings.Click += (_, _) => SystemRestoreService.OpenProtectionSettings();
+        btnOpenSettings.Click += (_, _) =>
+        {
+            try { SystemRestoreService.OpenProtectionSettings(); }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "System Restore", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        };
 
         root.Controls.Add(card);
         root.Controls.Add(barBusy);

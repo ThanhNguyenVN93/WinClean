@@ -97,6 +97,9 @@ public static class FileCarveService
                     searchFrom = idx + 1;
 
                     long absoluteStart = windowStartOffset + idx;
+                    if (absoluteStart < position && carryOver.Length > 0 && idx + sig.Header.Length <= carryOver.Length)
+                        continue; // already matched wholly inside the previous chunk
+
                     // TryCarveOne tự lưu/khôi phục fs.Position (finally block) nên không cần seek lại ở đây.
                     string? carvedPath = TryCarveOne(fs, absoluteStart, sig, outputFolder, found + 1);
                     if (carvedPath != null)
@@ -120,23 +123,31 @@ public static class FileCarveService
         long originalPos = fs.Position;
         try
         {
-            fs.Position = absoluteStart;
-            var data = new byte[Math.Min(MaxCarvedFileSize, 16 * 1024 * 1024)];
-            var collected = new MemoryStream();
+            // Align to 512-byte sector boundary for raw volume handles (\\.\X:).
+            long alignedStart = absoluteStart & ~511L;
+            int skip = (int)(absoluteStart - alignedStart);
+            fs.Position = alignedStart;
+
+            var data = new byte[4 * 1024 * 1024];
+            using var collected = new MemoryStream();
             int totalRead = 0;
 
             while (totalRead < MaxCarvedFileSize)
             {
-                int toRead = Math.Min(data.Length, MaxCarvedFileSize - totalRead);
+                int toRead = Math.Min(data.Length, MaxCarvedFileSize - totalRead + skip);
+                toRead = (toRead + 511) & ~511;
+                if (toRead > data.Length) toRead = data.Length;
                 int n = fs.Read(data, 0, toRead);
-                if (n <= 0) break;
-                collected.Write(data, 0, n);
-                totalRead += n;
+                if (n <= skip) break;
+                int payloadCount = Math.Min(n - skip, MaxCarvedFileSize - totalRead);
+                collected.Write(data, skip, payloadCount);
+                skip = 0;
+                totalRead += payloadCount;
 
                 if (sig.Footer != null)
                 {
                     var buf = collected.GetBuffer();
-                    int searchStart = Math.Max(0, (int)collected.Length - n - sig.Footer.Length);
+                    int searchStart = Math.Max(0, (int)collected.Length - payloadCount - Math.Max(sig.Footer.Length, sig.FooterTrailBytes));
                     int idx = IndexOf(buf, (int)collected.Length, sig.Footer, searchStart);
                     if (idx >= 0)
                     {

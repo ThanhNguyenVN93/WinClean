@@ -56,7 +56,11 @@ public static class EmptyFolderFinderService
             }
 
             bool isEmpty = !hasAnyFile && allSubfoldersEmpty;
-            if (isEmpty)
+            bool isDriveRoot = string.Equals(
+                Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                (Path.GetPathRoot(dir) ?? "").TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                StringComparison.OrdinalIgnoreCase);
+            if (isEmpty && !isDriveRoot)
             {
                 // Chỉ thêm vào kết quả nếu chưa có thư mục con nào của nó được thêm (tránh trùng lặp lồng nhau).
                 result.RemoveAll(e => e.Path.StartsWith(dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
@@ -72,6 +76,10 @@ public static class EmptyFolderFinderService
 
     public static void DeleteFolder(string path)
     {
+        string full = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string root = (Path.GetPathRoot(full) ?? "").TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (string.Equals(full, root, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Cannot delete a drive root directory.");
         Directory.Delete(path, recursive: true);
     }
 }

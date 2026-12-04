@@ -37,11 +37,16 @@ internal static class TabContextMenu
             Strings.T("Thêm \"Quét trùng lặp với WinClean\" vào menu chuột phải của thư mục", "Add \"Scan duplicates with WinClean\" to folder right-click menu"),
             ContextMenuCleanerService.IsScanMenuRegistered());
         var chkAddScanMenuRow = CheckBoxRow(chkAddScanMenu);
+        bool revertingScanMenu = false;
         chkAddScanMenu.CheckedChanged += (_, _) =>
         {
+            if (revertingScanMenu) return;
             bool ok = ContextMenuCleanerService.SetScanMenuRegistered(chkAddScanMenu.Checked);
             if (!ok)
             {
+                revertingScanMenu = true;
+                chkAddScanMenu.Checked = !chkAddScanMenu.Checked;
+                revertingScanMenu = false;
                 MessageBox.Show(
                     Strings.T("Không thể cập nhật menu chuột phải.", "Could not update the right-click menu."),
                     "Context Menu Cleaner", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -52,11 +57,16 @@ internal static class TabContextMenu
             Strings.T("Thêm \"Mở WinClean\" vào menu chuột phải của mọi file/thư mục/ổ đĩa", "Add \"Open WinClean\" to the right-click menu of every file/folder/drive"),
             ContextMenuCleanerService.IsOpenAppMenuRegistered());
         var chkAddOpenAppMenuRow = CheckBoxRow(chkAddOpenAppMenu);
+        bool revertingOpenAppMenu = false;
         chkAddOpenAppMenu.CheckedChanged += (_, _) =>
         {
+            if (revertingOpenAppMenu) return;
             bool ok = ContextMenuCleanerService.SetOpenAppMenuRegistered(chkAddOpenAppMenu.Checked);
             if (!ok)
             {
+                revertingOpenAppMenu = true;
+                chkAddOpenAppMenu.Checked = !chkAddOpenAppMenu.Checked;
+                revertingOpenAppMenu = false;
                 MessageBox.Show(
                     Strings.T("Không thể cập nhật menu chuột phải.", "Could not update the right-click menu."),
                     "Context Menu Cleaner", MessageBoxButtons.OK, MessageBoxIcon.Warning);

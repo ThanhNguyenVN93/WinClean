@@ -81,7 +81,7 @@ public static class ContextMenuCleanerService
                         if (isPlainShell)
                         {
                             string? muiVerb = sub.GetValue("MUIVerb")?.ToString();
-                            display = !string.IsNullOrWhiteSpace(muiVerb) ? muiVerb
+                            display = !string.IsNullOrWhiteSpace(muiVerb) ? muiVerb!
                                 : !string.IsNullOrWhiteSpace(defVal) ? defVal!
                                 : name;
                             using var cmdKey = sub.OpenSubKey("command", false);
@@ -97,7 +97,7 @@ public static class ContextMenuCleanerService
                             {
                                 using var clsidKey = cr.OpenSubKey($@"CLSID\{clsid}", false);
                                 string? friendly = clsidKey?.GetValue("")?.ToString();
-                                if (!string.IsNullOrWhiteSpace(friendly)) display = friendly;
+                                if (!string.IsNullOrWhiteSpace(friendly)) display = friendly!;
                                 using var inproc = clsidKey?.OpenSubKey("InprocServer32", false);
                                 target = inproc?.GetValue("")?.ToString() ?? "";
                             }
@@ -179,6 +179,65 @@ public static class ContextMenuCleanerService
                     if (cmdKey == null) return false;
                     string targetArg = basePath.Contains("Background") ? "%V" : "%1";
                     cmdKey.SetValue("", $"\"{exePath}\" --scan-folder \"{targetArg}\"");
+                }
+                else
+                {
+                    Registry.CurrentUser.DeleteSubKeyTree(keyPath, throwOnMissingSubKey: false);
+                }
+            }
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private const string OpenAppMenuName = "WinCleanOpenApp";
+    private static readonly string[] OpenAppMenuBasePaths =
+    {
+        @"Software\Classes\*\shell",
+        @"Software\Classes\Directory\shell",
+        @"Software\Classes\Directory\Background\shell",
+        @"Software\Classes\Drive\shell",
+    };
+
+    /// <summary>Mục "Mở WinClean" chung trên menu chuột phải của mọi file/thư mục/ổ đĩa (đăng ký dưới HKCU, không cần quyền Admin).</summary>
+    public static bool IsOpenAppMenuRegistered()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey($@"{OpenAppMenuBasePaths[0]}\{OpenAppMenuName}", false);
+            return key != null;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static bool SetOpenAppMenuRegistered(bool enable)
+    {
+        try
+        {
+            using var currentProc = Process.GetCurrentProcess();
+            string exePath = currentProc.MainModule?.FileName ?? System.Windows.Forms.Application.ExecutablePath ?? "";
+            if (string.IsNullOrWhiteSpace(exePath)) return false;
+
+            foreach (var basePath in OpenAppMenuBasePaths)
+            {
+                string keyPath = $@"{basePath}\{OpenAppMenuName}";
+                if (enable)
+                {
+                    using var key = Registry.CurrentUser.CreateSubKey(keyPath, true);
+                    if (key == null) return false;
+
+                    key.SetValue("", Strings.T("🧹 Mở WinClean", "🧹 Open WinClean"));
+                    key.SetValue("Icon", $"\"{exePath}\",0");
+
+                    using var cmdKey = key.CreateSubKey("command", true);
+                    if (cmdKey == null) return false;
+                    cmdKey.SetValue("", $"\"{exePath}\"");
                 }
                 else
                 {

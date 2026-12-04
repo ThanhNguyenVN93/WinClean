@@ -376,20 +376,23 @@ internal static class TabDiskAnalyzer
         {
             string cacheKey = NormalizeCacheKey(path);
 
+            cts?.Cancel();
+            cts?.Dispose();
+            cts = null;
+
             // Có cache còn mới (chưa quá hạn) và không bị ép làm mới -> dùng lại ngay, khỏi quét lại từ đầu.
-            // Giải quyết đúng việc "quét ổ hệ thống -> quét ổ khác -> quay lại ổ hệ thống thì chậm như cũ":
-            // trước đây mỗi lần bấm Quét là chạy lại toàn bộ, giờ trong vài phút quay lại cùng 1 ổ/thư mục là tức thì.
             if (!forceRefresh && ScanCache.TryGetValue(cacheKey, out var cached) && DateTime.Now - cached.At < CacheTtl)
             {
                 ShowScanned(cached.Node, fromCache: true);
                 return;
             }
 
-            cts?.Cancel();
-            cts = new CancellationTokenSource();
-            var token = cts.Token;
+            var myCts = new CancellationTokenSource();
+            cts = myCts;
+            var token = myCts.Token;
 
             btnScan.Enabled = false;
+            btnBrowse.Enabled = false;
             btnRefresh.Enabled = false;
             btnCancel.Enabled = true;
             btnOpenLocation.Enabled = false;
@@ -413,14 +416,14 @@ internal static class TabDiskAnalyzer
             try
             {
                 var scanned = await DiskAnalyzerService.ScanAsync(path, token, OnProgress);
-                if (root.IsDisposed || token.IsCancellationRequested) return;
+                if (root.IsDisposed || token.IsCancellationRequested || cts != myCts) return;
 
                 ScanCache[cacheKey] = (scanned, DateTime.Now);
                 ShowScanned(scanned, fromCache: false);
             }
             catch (OperationCanceledException)
             {
-                if (!root.IsDisposed)
+                if (!root.IsDisposed && cts == myCts)
                     lblBreadcrumb.Text = Strings.T("Đã hủy quét.", "Scan cancelled.");
             }
             catch (ObjectDisposedException)
@@ -429,19 +432,25 @@ internal static class TabDiskAnalyzer
             }
             catch (Exception ex)
             {
-                if (!root.IsDisposed)
+                if (!root.IsDisposed && cts == myCts)
                     MessageBox.Show(Strings.T($"Lỗi khi quét: {ex.Message}", $"Scan error: {ex.Message}"), "Disk Analyzer", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
-                scanTimer.Stop();
-                scanStopwatch.Stop();
-                ScanningChanged?.Invoke(false);
-                if (!root.IsDisposed)
+                if (cts == myCts)
                 {
-                    btnScan.Enabled = true;
-                    btnCancel.Enabled = false;
+                    scanTimer.Stop();
+                    scanStopwatch.Stop();
+                    ScanningChanged?.Invoke(false);
+                    if (!root.IsDisposed)
+                    {
+                        btnScan.Enabled = true;
+                        btnBrowse.Enabled = true;
+                        btnCancel.Enabled = false;
+                    }
+                    cts = null;
                 }
+                myCts.Dispose();
             }
         }
 
@@ -472,8 +481,16 @@ internal static class TabDiskAnalyzer
 
         btnDelete.Click += (_, _) =>
         {
-            var target = hovered?.Node ?? (tree.SelectedNode?.Tag as DiskNode);
+            var target = hovered?.Node ?? currentNode;
             if (target is null || target.IsAggregate) return;
+
+            string fullTarget = System.IO.Path.GetFullPath(target.FullPath).TrimEnd('\\', '/');
+            string rootDrive = (System.IO.Path.GetPathRoot(fullTarget) ?? "").TrimEnd('\\', '/');
+            if (string.Equals(fullTarget, rootDrive, StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show(Strings.T("Không thể xóa thư mục gốc của ổ đĩa.", "Cannot delete a drive root."), "Disk Analyzer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
             var confirm = MessageBox.Show(
                 Strings.T($"Xóa vĩnh viễn \"{target.Name}\" ({FormatSize(target.SizeBytes)})? Không thể hoàn tác.", $"Permanently delete \"{target.Name}\" ({FormatSize(target.SizeBytes)})? This cannot be undone."),

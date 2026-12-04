@@ -101,7 +101,10 @@ public static class GameBoosterService
         try
         {
             using var gameProc = Process.GetProcessById(gamePid);
-            gameProc.PriorityClass = ProcessPriorityClass.High;
+            if (!originalPriorities.ContainsKey(gamePid))
+                originalPriorities[gamePid] = gameProc.PriorityClass;
+            if (gameProc.PriorityClass < ProcessPriorityClass.High)
+                gameProc.PriorityClass = ProcessPriorityClass.High;
         }
         catch { }
 
@@ -115,8 +118,12 @@ public static class GameBoosterService
                 long workingSetMb = proc.WorkingSet64 / (1024 * 1024);
                 if (workingSetMb < 100) continue; // bỏ qua tiến trình nhẹ, không đáng để đụng vào
 
-                originalPriorities[proc.Id] = proc.PriorityClass;
-                proc.PriorityClass = ProcessPriorityClass.BelowNormal;
+                if (proc.PriorityClass > ProcessPriorityClass.BelowNormal)
+                {
+                    if (!originalPriorities.ContainsKey(proc.Id))
+                        originalPriorities[proc.Id] = proc.PriorityClass;
+                    proc.PriorityClass = ProcessPriorityClass.BelowNormal;
+                }
                 if (proc.Id > 4 && EmptyWorkingSet(proc.Handle)) trimmed++;
             }
             catch { }

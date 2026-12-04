@@ -12,29 +12,33 @@ public static class BackupLocationService
 {
     private const string RootFolderName = "WinClean_Backup";
 
+    private static readonly object CacheLock = new();
     private static (string Path, bool IsSingleDrive)? _cached;
 
     public static (string Path, bool IsSingleDrive) GetRoot()
     {
-        if (_cached != null) return _cached.Value;
-
-        string systemRoot = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? @"C:\";
-
-        var otherDrive = DriveInfo.GetDrives()
-            .Where(d => d.IsReady && d.DriveType == DriveType.Fixed)
-            .FirstOrDefault(d => !string.Equals(d.RootDirectory.FullName, systemRoot, StringComparison.OrdinalIgnoreCase));
-
-        if (otherDrive != null)
+        lock (CacheLock)
         {
-            _cached = (Path.Combine(otherDrive.RootDirectory.FullName, RootFolderName), false);
-        }
-        else
-        {
-            string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-            _cached = (Path.Combine(docs, RootFolderName), true);
-        }
+            if (_cached != null) return _cached.Value;
 
-        return _cached.Value;
+            string systemRoot = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? @"C:\";
+
+            var otherDrive = DriveInfo.GetDrives()
+                .Where(d => d.IsReady && d.DriveType == DriveType.Fixed)
+                .FirstOrDefault(d => !string.Equals(d.RootDirectory.FullName, systemRoot, StringComparison.OrdinalIgnoreCase));
+
+            if (otherDrive != null)
+            {
+                _cached = (Path.Combine(otherDrive.RootDirectory.FullName, RootFolderName), false);
+            }
+            else
+            {
+                string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                _cached = (Path.Combine(docs, RootFolderName), true);
+            }
+
+            return _cached.Value;
+        }
     }
 
     public static string DriverBackupFolder => Path.Combine(GetRoot().Path, "DriverBackup");

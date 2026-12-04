@@ -115,52 +115,68 @@ internal static class TabOneClick
 
             int totalFound = 0;
 
-            if (chkReg.Checked)
+            try
             {
-                SetBadge(badgeReg, Strings.T("Đang quét...", "Scanning..."), Theme.Primary);
-                Log(Strings.T("Đang quét Registry...", "Scanning Registry..."));
-                var sections = RegistryCleanerService.AllSections.Select(s => s.Section);
-                scannedIssues = await RegistryCleanerService.ScanAsync(sections);
-                totalFound += scannedIssues.Count;
-                SetBadge(badgeReg, Strings.T($"{scannedIssues.Count} vấn đề", $"{scannedIssues.Count} issues"), scannedIssues.Count > 0 ? Theme.Danger : Theme.Success);
-                Log(Strings.T($"Registry Cleaner: tìm thấy {scannedIssues.Count} vấn đề.", $"Registry Cleaner: found {scannedIssues.Count} issues."));
-            }
-            else SetBadge(badgeReg, Strings.T("Bỏ qua", "Skipped"), Theme.MutedText);
+                if (chkReg.Checked)
+                {
+                    SetBadge(badgeReg, Strings.T("Đang quét...", "Scanning..."), Theme.Primary);
+                    Log(Strings.T("Đang quét Registry...", "Scanning Registry..."));
+                    var sections = RegistryCleanerService.AllSections.Select(s => s.Section);
+                    scannedIssues = await RegistryCleanerService.ScanAsync(sections);
+                    if (root.IsDisposed) return;
+                    totalFound += scannedIssues.Count;
+                    SetBadge(badgeReg, Strings.T($"{scannedIssues.Count} vấn đề", $"{scannedIssues.Count} issues"), scannedIssues.Count > 0 ? Theme.Danger : Theme.Success);
+                    Log(Strings.T($"Registry Cleaner: tìm thấy {scannedIssues.Count} vấn đề.", $"Registry Cleaner: found {scannedIssues.Count} issues."));
+                }
+                else SetBadge(badgeReg, Strings.T("Bỏ qua", "Skipped"), Theme.MutedText);
 
-            if (chkTracks.Checked)
+                if (chkTracks.Checked)
+                {
+                    SetBadge(badgeTracks, Strings.T("Đang quét...", "Scanning..."), Theme.Primary);
+                    Log(Strings.T("Đang quét Tracks...", "Scanning Tracks..."));
+                    scannedTracks = TracksEraserService.GetAllItems();
+                    await TracksEraserService.ScanAsync(scannedTracks);
+                    if (root.IsDisposed) return;
+                    int trackCount = scannedTracks.Where(t => t.IsSelected).Sum(t => t.FoundItems);
+                    long trackBytes = scannedTracks.Where(t => t.IsSelected).Sum(t => t.FoundBytes);
+                    totalFound += trackCount;
+                    SetBadge(badgeTracks, Strings.T($"{trackCount} mục ({trackBytes / 1024.0:F1} KB)", $"{trackCount} items ({trackBytes / 1024.0:F1} KB)"), trackCount > 0 ? Theme.Danger : Theme.Success);
+                    Log(Strings.T($"Tracks Eraser: tìm thấy {trackCount} mục ({trackBytes / 1024.0:F1} KB).", $"Tracks Eraser: found {trackCount} items ({trackBytes / 1024.0:F1} KB)."));
+                }
+                else SetBadge(badgeTracks, Strings.T("Bỏ qua", "Skipped"), Theme.MutedText);
+
+                if (chkTemp.Checked)
+                {
+                    SetBadge(badgeTemp, Strings.T("Đang quét...", "Scanning..."), Theme.Primary);
+                    Log(Strings.T("Đang quét Temp Files...", "Scanning Temp Files..."));
+                    scannedTemps = TempCleanerService.GetAllItems();
+                    await TempCleanerService.ScanAsync(scannedTemps);
+                    if (root.IsDisposed) return;
+                    int tempCount = scannedTemps.Where(t => t.IsSelected).Sum(t => t.FoundFiles);
+                    long tempBytes = scannedTemps.Where(t => t.IsSelected).Sum(t => t.FoundBytes);
+                    totalFound += tempCount;
+                    SetBadge(badgeTemp, $"{tempCount} files ({tempBytes / (1024.0 * 1024.0):F1} MB)", tempCount > 0 ? Theme.Danger : Theme.Success);
+                    Log(Strings.T($"Temp Files: tìm thấy {tempCount} files ({tempBytes / (1024.0 * 1024.0):F1} MB).", $"Temp Files: found {tempCount} files ({tempBytes / (1024.0 * 1024.0):F1} MB)."));
+                }
+                else SetBadge(badgeTemp, Strings.T("Bỏ qua", "Skipped"), Theme.MutedText);
+
+                lblSummary.Text = totalFound > 0
+                    ? Strings.T($"Tìm thấy tổng cộng {totalFound} vấn đề. Bấm Repair Problems để dọn dẹp.", $"Found a total of {totalFound} issues. Click Repair Problems to clean up.")
+                    : Strings.T("Hệ thống sạch sẽ, không phát hiện vấn đề nào.", "Your system is clean, no issues detected.");
+            }
+            catch (Exception ex)
             {
-                SetBadge(badgeTracks, Strings.T("Đang quét...", "Scanning..."), Theme.Primary);
-                Log(Strings.T("Đang quét Tracks...", "Scanning Tracks..."));
-                scannedTracks = TracksEraserService.GetAllItems();
-                await TracksEraserService.ScanAsync(scannedTracks);
-                int trackCount = scannedTracks.Where(t => t.IsSelected).Sum(t => t.FoundItems);
-                long trackBytes = scannedTracks.Where(t => t.IsSelected).Sum(t => t.FoundBytes);
-                totalFound += trackCount;
-                SetBadge(badgeTracks, Strings.T($"{trackCount} mục ({trackBytes / 1024.0:F1} KB)", $"{trackCount} items ({trackBytes / 1024.0:F1} KB)"), trackCount > 0 ? Theme.Danger : Theme.Success);
-                Log(Strings.T($"Tracks Eraser: tìm thấy {trackCount} mục ({trackBytes / 1024.0:F1} KB).", $"Tracks Eraser: found {trackCount} items ({trackBytes / 1024.0:F1} KB)."));
+                if (!root.IsDisposed)
+                    Log(Strings.T($"Lỗi khi quét: {ex.Message}", $"Scan error: {ex.Message}"));
             }
-            else SetBadge(badgeTracks, Strings.T("Bỏ qua", "Skipped"), Theme.MutedText);
-
-            if (chkTemp.Checked)
+            finally
             {
-                SetBadge(badgeTemp, Strings.T("Đang quét...", "Scanning..."), Theme.Primary);
-                Log(Strings.T("Đang quét Temp Files...", "Scanning Temp Files..."));
-                scannedTemps = TempCleanerService.GetAllItems();
-                await TempCleanerService.ScanAsync(scannedTemps);
-                int tempCount = scannedTemps.Where(t => t.IsSelected).Sum(t => t.FoundFiles);
-                long tempBytes = scannedTemps.Where(t => t.IsSelected).Sum(t => t.FoundBytes);
-                totalFound += tempCount;
-                SetBadge(badgeTemp, $"{tempCount} files ({tempBytes / (1024.0 * 1024.0):F1} MB)", tempCount > 0 ? Theme.Danger : Theme.Success);
-                Log(Strings.T($"Temp Files: tìm thấy {tempCount} files ({tempBytes / (1024.0 * 1024.0):F1} MB).", $"Temp Files: found {tempCount} files ({tempBytes / (1024.0 * 1024.0):F1} MB)."));
+                if (!root.IsDisposed)
+                {
+                    btnScan.Enabled = true;
+                    btnRepair.Enabled = totalFound > 0;
+                }
             }
-            else SetBadge(badgeTemp, Strings.T("Bỏ qua", "Skipped"), Theme.MutedText);
-
-            lblSummary.Text = totalFound > 0
-                ? Strings.T($"Tìm thấy tổng cộng {totalFound} vấn đề. Bấm Repair Problems để dọn dẹp.", $"Found a total of {totalFound} issues. Click Repair Problems to clean up.")
-                : Strings.T("Hệ thống sạch sẽ, không phát hiện vấn đề nào.", "Your system is clean, no issues detected.");
-
-            btnScan.Enabled = true;
-            btnRepair.Enabled = totalFound > 0;
         };
 
         btnRepair.Click += async (_, _) =>
@@ -172,40 +188,54 @@ internal static class TabOneClick
             btnRepair.Enabled = false;
             Log(Strings.T("Bắt đầu Repair Problems...", "Starting Repair Problems..."));
 
-            if (chkReg.Checked && scannedIssues.Count > 0)
+            try
             {
-                var res = await RegistryCleanerService.CleanAsync(scannedIssues);
-                SetBadge(badgeReg, res.FailedCount > 0
-                    ? Strings.T($"Fix {res.FixedCount} (lỗi {res.FailedCount})", $"Fixed {res.FixedCount} (failed {res.FailedCount})")
-                    : Strings.T($"Đã fix {res.FixedCount}", $"Fixed {res.FixedCount}"), Theme.Success);
-                Log(Strings.T($"Registry: đã fix {res.FixedCount} mục, không thể xóa {res.FailedCount} mục (Backup: {res.BackupFilePath}).", $"Registry: fixed {res.FixedCount} items, could not remove {res.FailedCount} items (Backup: {res.BackupFilePath})."));
-                AppDataService.WriteLog("1-Click", "Registry", $"Fixed {res.FixedCount}, Failed {res.FailedCount}");
-            }
-
-            if (chkTracks.Checked && scannedTracks.Count > 0)
-            {
-                if (scannedTracks.Any(t => t.IsSelected && t.IsSpecialClipboard))
+                if (chkReg.Checked && scannedIssues.Count > 0)
                 {
-                    try { Clipboard.Clear(); } catch { }
+                    var res = await RegistryCleanerService.CleanAsync(scannedIssues);
+                    if (root.IsDisposed) return;
+                    SetBadge(badgeReg, res.FailedCount > 0
+                        ? Strings.T($"Fix {res.FixedCount} (lỗi {res.FailedCount})", $"Fixed {res.FixedCount} (failed {res.FailedCount})")
+                        : Strings.T($"Đã fix {res.FixedCount}", $"Fixed {res.FixedCount}"), Theme.Success);
+                    Log(Strings.T($"Registry: đã fix {res.FixedCount} mục, không thể xóa {res.FailedCount} mục (Backup: {res.BackupFilePath}).", $"Registry: fixed {res.FixedCount} items, could not remove {res.FailedCount} items (Backup: {res.BackupFilePath})."));
+                    AppDataService.WriteLog("1-Click", "Registry", $"Fixed {res.FixedCount}, Failed {res.FailedCount}");
                 }
-                var (cleaned, freed) = await TracksEraserService.CleanAsync(scannedTracks);
-                SetBadge(badgeTracks, Strings.T($"Đã xóa {cleaned}", $"Cleaned {cleaned}"), Theme.Success);
-                Log(Strings.T($"Tracks: đã xóa {cleaned} dấu vết ({freed / 1024.0:F1} KB).", $"Tracks: cleaned {cleaned} traces ({freed / 1024.0:F1} KB)."));
-                AppDataService.WriteLog("1-Click", "Tracks", $"Cleaned {cleaned} items");
-            }
 
-            if (chkTemp.Checked && scannedTemps.Count > 0)
+                if (chkTracks.Checked && scannedTracks.Count > 0)
+                {
+                    if (scannedTracks.Any(t => t.IsSelected && t.IsSpecialClipboard))
+                    {
+                        try { Clipboard.Clear(); } catch { }
+                    }
+                    var (cleaned, freed) = await TracksEraserService.CleanAsync(scannedTracks);
+                    if (root.IsDisposed) return;
+                    SetBadge(badgeTracks, Strings.T($"Đã xóa {cleaned}", $"Cleaned {cleaned}"), Theme.Success);
+                    Log(Strings.T($"Tracks: đã xóa {cleaned} dấu vết ({freed / 1024.0:F1} KB).", $"Tracks: cleaned {cleaned} traces ({freed / 1024.0:F1} KB)."));
+                    AppDataService.WriteLog("1-Click", "Tracks", $"Cleaned {cleaned} items");
+                }
+
+                if (chkTemp.Checked && scannedTemps.Count > 0)
+                {
+                    var (deleted, freed, skipped) = await TempCleanerService.CleanAsync(scannedTemps);
+                    if (root.IsDisposed) return;
+                    string skipText = skipped > 0 ? Strings.T($" (bỏ qua {skipped} đang khóa)", $" (skipped {skipped} in use)") : "";
+                    SetBadge(badgeTemp, Strings.T($"Đã xóa {deleted}{skipText}", $"Deleted {deleted}{skipText}"), Theme.Success);
+                    Log(Strings.T($"Temp Files: đã xóa {deleted} files ({freed / (1024.0 * 1024.0):F1} MB){skipText}.", $"Temp Files: deleted {deleted} files ({freed / (1024.0 * 1024.0):F1} MB){skipText}."));
+                    AppDataService.WriteLog("1-Click", "Temp", $"Deleted {deleted} files, Skipped {skipped} in-use");
+                }
+
+                lblSummary.Text = Strings.T("Hoàn tất Repair Problems!", "Repair Problems complete!");
+                Log(Strings.T("Hoàn tất!", "Done!"));
+            }
+            catch (Exception ex)
             {
-                var (deleted, freed, skipped) = await TempCleanerService.CleanAsync(scannedTemps);
-                string skipText = skipped > 0 ? Strings.T($" (bỏ qua {skipped} đang khóa)", $" (skipped {skipped} in use)") : "";
-                SetBadge(badgeTemp, Strings.T($"Đã xóa {deleted}{skipText}", $"Deleted {deleted}{skipText}"), Theme.Success);
-                Log(Strings.T($"Temp Files: đã xóa {deleted} files ({freed / (1024.0 * 1024.0):F1} MB){skipText}.", $"Temp Files: deleted {deleted} files ({freed / (1024.0 * 1024.0):F1} MB){skipText}."));
-                AppDataService.WriteLog("1-Click", "Temp", $"Deleted {deleted} files, Skipped {skipped} in-use");
+                if (!root.IsDisposed)
+                    Log(Strings.T($"Lỗi khi sửa: {ex.Message}", $"Repair error: {ex.Message}"));
             }
-
-            lblSummary.Text = Strings.T("Hoàn tất Repair Problems!", "Repair Problems complete!");
-            Log(Strings.T("Hoàn tất!", "Done!"));
-            btnScan.Enabled = true;
+            finally
+            {
+                if (!root.IsDisposed) btnScan.Enabled = true;
+            }
         };
 
         root.Controls.Add(logCard);

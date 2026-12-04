@@ -42,8 +42,9 @@ public static class FileEncrypterService
         byte[] iv = GetRandomBytes(IvSize);
         byte[] key = DeriveKey(password, salt);
 
-        using (var aes = Aes.Create())
+        try
         {
+            using var aes = Aes.Create();
             aes.Key = key;
             aes.IV = iv;
             aes.Mode = CipherMode.CBC;
@@ -54,20 +55,23 @@ public static class FileEncrypterService
             outFs.Write(salt, 0, salt.Length);
             outFs.Write(iv, 0, iv.Length);
 
-            using (var encryptor = aes.CreateEncryptor())
-            using (var cs = new CryptoStream(outFs, encryptor, CryptoStreamMode.Write, leaveOpen: true))
+            using var encryptor = aes.CreateEncryptor();
+            using var cs = new CryptoStream(outFs, encryptor, CryptoStreamMode.Write, leaveOpen: true);
+            cs.Write(Marker, 0, Marker.Length);
+            using var inFs = File.OpenRead(path);
+            var buffer = new byte[1024 * 1024];
+            int read;
+            while ((read = inFs.Read(buffer, 0, buffer.Length)) > 0)
             {
-                cs.Write(Marker, 0, Marker.Length);
-                using var inFs = File.OpenRead(path);
-                var buffer = new byte[1024 * 1024];
-                int read;
-                while ((read = inFs.Read(buffer, 0, buffer.Length)) > 0)
-                {
-                    token.ThrowIfCancellationRequested();
-                    cs.Write(buffer, 0, read);
-                }
-                cs.FlushFinalBlock();
+                token.ThrowIfCancellationRequested();
+                cs.Write(buffer, 0, read);
             }
+            cs.FlushFinalBlock();
+        }
+        catch
+        {
+            if (File.Exists(outPath)) { try { File.Delete(outPath); } catch { } }
+            throw;
         }
 
         File.Delete(path);
@@ -122,6 +126,11 @@ public static class FileEncrypterService
         {
             if (File.Exists(outPath)) { try { File.Delete(outPath); } catch { } }
             return false; // sai mật khẩu -> padding không hợp lệ
+        }
+        catch
+        {
+            if (File.Exists(outPath)) { try { File.Delete(outPath); } catch { } }
+            throw;
         }
     }
 
