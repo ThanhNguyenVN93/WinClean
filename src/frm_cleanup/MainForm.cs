@@ -583,15 +583,25 @@ public partial class MainForm : Form
 
         var filterTimer = new System.Windows.Forms.Timer { Interval = 150 };
         filterTimer.Tick += (_, _) => { filterTimer.Stop(); FilterNav(box.Text); };
-        box.TextChanged += (_, _) => { filterTimer.Stop(); filterTimer.Start(); };
+        box.TextChanged += (_, _) =>
+        {
+            filterTimer.Stop();
+            filterTimer.Start();
+            AppDataService.WriteLog("NavSearch", "TextChanged", $"Text='{box.Text}' Len={box.Text.Length}");
+        };
         box.Disposed += (_, _) => filterTimer.Dispose();
         box.KeyDown += (_, e) =>
         {
+            AppDataService.WriteLog("NavSearch", "KeyDown", $"KeyCode={e.KeyCode} KeyValue={e.KeyValue} Modifiers={e.Modifiers} Control={e.Control} Alt={e.Alt}");
             if (e.KeyCode != Keys.Enter) return;
             e.SuppressKeyPress = true;
             var firstMatch = _navGroups.SelectMany(g => g.Items).FirstOrDefault(n => n.Visible);
             if (firstMatch is null) return;
             SwitchTab(firstMatch.TabKey);
+        };
+        box.KeyPress += (_, e) =>
+        {
+            AppDataService.WriteLog("NavSearch", "KeyPress", $"KeyChar='{e.KeyChar}' (U+{(int)e.KeyChar:X4}) Handled={e.Handled}");
         };
         wrap.Controls.Add(box);
         return wrap;
