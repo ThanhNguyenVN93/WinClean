@@ -99,7 +99,6 @@ public partial class MainForm : Form
         Text = "WinClean v1.0.0";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Shield;
         Font = Theme.FontBase;
-        KeyPreview = true;
         ClientSize = new Size(1000, 640);
         MinimumSize = new Size(1040, 650);
         StartPosition = FormStartPosition.CenterScreen;
@@ -220,17 +219,6 @@ public partial class MainForm : Form
             SwitchTab("clipboardhistory");
         }
         base.WndProc(ref m);
-    }
-
-    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
-    {
-        if (keyData == (Keys.Control | Keys.K))
-        {
-            _navSearchBox.Focus();
-            _navSearchBox.SelectAll();
-            return true;
-        }
-        return base.ProcessCmdKey(ref msg, keyData);
     }
 
     // Toast định kỳ qua tray balloon, báo RAM/Disk Health/Software Health khi vượt ngưỡng. Mỗi hạng mục có
@@ -584,7 +572,7 @@ public partial class MainForm : Form
         var box = new Guna2TextBox
         {
             Dock = DockStyle.Fill,
-            PlaceholderText = Strings.T("🔎 Tìm chức năng... (Ctrl+K)", "🔎 Find a feature... (Ctrl+K)"),
+            PlaceholderText = Strings.T("🔎 Tìm chức năng...", "🔎 Find a feature..."),
             ForeColor = Color.White,
             FillColor = Theme.NavHoverBg,
             BorderColor = Theme.SidebarSeparator,
