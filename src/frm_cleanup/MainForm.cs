@@ -71,6 +71,8 @@ public partial class MainForm : Form
     private Dictionary<string, TabMeta> _tabMeta = new();
     private readonly Dictionary<string, Panel> _tabPanels = new();
     private readonly List<NavItem> _navItems = new();
+    private readonly List<(Panel? Separator, Panel Group, Label? GroupLabel, NavItem[] Items)> _navGroups = new();
+    private Guna2TextBox _navSearchBox = null!;
 
     private Panel _contentHost = null!;
     private Label _topIcon = null!;
@@ -97,6 +99,7 @@ public partial class MainForm : Form
         Text = "WinClean v1.0.0";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Shield;
         Font = Theme.FontBase;
+        KeyPreview = true;
         ClientSize = new Size(1000, 640);
         MinimumSize = new Size(1040, 650);
         StartPosition = FormStartPosition.CenterScreen;
@@ -217,6 +220,17 @@ public partial class MainForm : Form
             SwitchTab("clipboardhistory");
         }
         base.WndProc(ref m);
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == (Keys.Control | Keys.K))
+        {
+            _navSearchBox.Focus();
+            _navSearchBox.SelectAll();
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
     }
 
     // Toast định kỳ qua tray balloon, báo RAM/Disk Health/Software Health khi vượt ngưỡng. Mỗi hạng mục có
@@ -389,10 +403,11 @@ public partial class MainForm : Form
         footer.Controls.Add(footerSep);
 
         var navScroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.SidebarBg };
+        var navSearch = BuildNavSearchBox();
 
-        var oneClickGroup = BuildNavGroup(null, new[] { ("oneclick", "⚡", Strings.T("Bảo trì 1-Click", "1-Click Maintenance"), (string?)null) });
+        var (oneClickGroup, oneClickLabel, oneClickItems) = BuildNavGroup(null, new[] { ("oneclick", "⚡", Strings.T("Bảo trì 1-Click", "1-Click Maintenance"), (string?)null) });
         var sep1 = BuildSeparator();
-        var cleanerGroup = BuildNavGroup(Strings.T("Dọn dẹp", "Cleaner"), new[]
+        var (cleanerGroup, cleanerLabel, cleanerItems) = BuildNavGroup(Strings.T("Dọn dẹp", "Cleaner"), new[]
         {
             ("registry", "🗂️", Strings.T("Dọn dẹp Registry", "Registry Cleaner"), (string?)null),
             ("tracks", "👁️", Strings.T("Xóa dấu vết", "Tracks Eraser"), (string?)null),
@@ -411,7 +426,7 @@ public partial class MainForm : Form
         });
         _registryNav = _navItems.FirstOrDefault(n => n.TabKey == "registry");
         var sep2 = BuildSeparator();
-        var optimizerGroup = BuildNavGroup(Strings.T("Tối ưu", "Optimizer"), new[]
+        var (optimizerGroup, optimizerLabel, optimizerItems) = BuildNavGroup(Strings.T("Tối ưu", "Optimizer"), new[]
         {
             ("optimizer", "🧰", Strings.T("Tổng quan", "Overview"), (string?)null),
             ("startup", "🚀", Strings.T("Khởi động", "Startup Manager"), (string?)null),
@@ -430,7 +445,7 @@ public partial class MainForm : Form
             ("driverbackup", "💽", Strings.T("Sao lưu Driver", "Driver Backup"), (string?)null),
         });
         var sep3 = BuildSeparator();
-        var managementGroup = BuildNavGroup(Strings.T("Quản lý", "Management"), new[]
+        var (managementGroup, managementLabel, managementItems) = BuildNavGroup(Strings.T("Quản lý", "Management"), new[]
         {
             ("sysinfo", "🖥️", Strings.T("Thông tin hệ thống", "System Information"), (string?)null),
             ("checkdisk", "💿", Strings.T("Kiểm tra ổ đĩa", "Check Disk"), (string?)null),
@@ -457,9 +472,15 @@ public partial class MainForm : Form
 
         UiHelpers.StackTop(navScroll, oneClickGroup, sep1, cleanerGroup, sep2, optimizerGroup, sep3, managementGroup);
 
+        _navGroups.Add((null, oneClickGroup, oneClickLabel, oneClickItems));
+        _navGroups.Add((sep1, cleanerGroup, cleanerLabel, cleanerItems));
+        _navGroups.Add((sep2, optimizerGroup, optimizerLabel, optimizerItems));
+        _navGroups.Add((sep3, managementGroup, managementLabel, managementItems));
+
         var header = BuildSidebarHeader();
 
         sidebar.Controls.Add(navScroll);
+        sidebar.Controls.Add(navSearch);
         sidebar.Controls.Add(footer);
         sidebar.Controls.Add(header);
         return sidebar;
@@ -518,7 +539,7 @@ public partial class MainForm : Form
         return header;
     }
 
-    private Panel BuildNavGroup(string? label, (string key, string icon, string text, string? badge)[] items)
+    private (Panel Group, Label? GroupLabel, NavItem[] Items) BuildNavGroup(string? label, (string key, string icon, string text, string? badge)[] items)
     {
         var group = new Panel
         {
@@ -528,9 +549,10 @@ public partial class MainForm : Form
         };
 
         var stack = new List<Control>();
+        Label? groupLabel = null;
         if (label is not null)
         {
-            stack.Add(new Label
+            groupLabel = new Label
             {
                 Dock = DockStyle.Top,
                 Text = label.ToUpperInvariant(),
@@ -538,16 +560,71 @@ public partial class MainForm : Form
                 ForeColor = Theme.NavLabel,
                 Height = 20,
                 Padding = new Padding(16, 6, 0, 0),
-            });
+            };
+            stack.Add(groupLabel);
         }
 
+        var navItems = new List<NavItem>();
         foreach (var (key, icon, text, badge) in items)
         {
-            stack.Add(MakeNav(key, icon, text, badge));
+            var nav = MakeNav(key, icon, text, badge);
+            navItems.Add(nav);
+            stack.Add(nav);
         }
 
         UiHelpers.StackTop(group, stack.ToArray());
-        return group;
+        return (group, groupLabel, navItems.ToArray());
+    }
+
+    // ------------------------------------------------------------ Nav search
+
+    private Guna2TextBox BuildNavSearchBox()
+    {
+        var wrap = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Theme.SidebarBg, Padding = new Padding(10, 4, 10, 6) };
+        var box = new Guna2TextBox
+        {
+            Dock = DockStyle.Fill,
+            PlaceholderText = Strings.T("🔎 Tìm chức năng... (Ctrl+K)", "🔎 Find a feature... (Ctrl+K)"),
+            ForeColor = Color.White,
+            FillColor = Theme.NavHoverBg,
+            BorderColor = Theme.SidebarSeparator,
+            Font = Theme.FontSmall,
+        };
+        box.TextChanged += (_, _) => FilterNav(box.Text);
+        box.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode != Keys.Enter) return;
+            e.SuppressKeyPress = true;
+            var firstMatch = _navGroups.SelectMany(g => g.Items).FirstOrDefault(n => n.Visible);
+            if (firstMatch is null) return;
+            SwitchTab(firstMatch.TabKey);
+        };
+        wrap.Controls.Add(box);
+        _navSearchBox = box;
+        return box;
+    }
+
+    private void FilterNav(string query)
+    {
+        query = query.Trim();
+        bool hasQuery = query.Length > 0;
+
+        for (int i = 0; i < _navGroups.Count; i++)
+        {
+            var (separator, group, groupLabel, items) = _navGroups[i];
+            int visibleCount = 0;
+            foreach (var item in items)
+            {
+                bool match = !hasQuery || item.MatchesSearch(query);
+                item.Visible = match;
+                if (match) visibleCount++;
+            }
+
+            if (groupLabel is not null) groupLabel.Visible = !hasQuery || visibleCount > 0;
+            group.Visible = visibleCount > 0;
+            group.Height = visibleCount * 34 + (groupLabel is null ? 8 : (groupLabel.Visible ? 28 : 0));
+            if (separator is not null) separator.Visible = group.Visible;
+        }
     }
 
     private static Panel BuildSeparator()

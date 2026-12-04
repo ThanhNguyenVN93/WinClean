@@ -11,10 +11,12 @@ internal sealed class NavItem : Panel
     private bool _isHovered;
 
     public string TabKey { get; }
+    private readonly string _searchText;
 
     public NavItem(string tabKey, string icon, string text, string? badge = null)
     {
         TabKey = tabKey;
+        _searchText = text.ToLowerInvariant();
         Dock = DockStyle.Top;
         Height = 34;
         Cursor = Cursors.Hand;
@@ -70,6 +72,8 @@ internal sealed class NavItem : Panel
             c.MouseLeave += (_, _) => CheckMouseLeave();
         }
     }
+
+    public bool MatchesSearch(string query) => _searchText.Contains(query.ToLowerInvariant());
 
     public void SetBadge(string? text)
     {
