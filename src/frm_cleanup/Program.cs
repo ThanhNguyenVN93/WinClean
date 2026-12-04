@@ -1,3 +1,6 @@
+using System.Runtime.InteropServices;
+using System.Threading;
+
 namespace frm_cleanup;
 
 internal static class Program
@@ -8,6 +11,16 @@ internal static class Program
     /// <summary>Thư mục được truyền vào từ menu chuột phải "Quét trùng lặp với WinClean" (--scan-folder "path").</summary>
     public static string? PendingScanFolder { get; private set; }
 
+    private const string SingleInstanceMutexName = "Local\\frm_cleanup_WinClean_SingleInstance";
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    private const int SW_RESTORE = 9;
+
     [STAThread]
     static void Main(string[] args)
     {
@@ -17,6 +30,21 @@ internal static class Program
         if (args.Any(a => a.Equals("--autoclean", StringComparison.OrdinalIgnoreCase)))
         {
             Core.AutoCleanService.RunHeadlessCleanAsync().GetAwaiter().GetResult();
+            return;
+        }
+
+        using var singleInstanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out bool createdNew);
+        if (!createdNew)
+        {
+            // Đã có 1 cửa sổ WinClean đang chạy - đưa cửa sổ đó lên trước thay vì mở thêm bản mới.
+            var current = System.Diagnostics.Process.GetCurrentProcess();
+            var existing = System.Diagnostics.Process.GetProcessesByName(current.ProcessName)
+                .FirstOrDefault(p => p.Id != current.Id && p.MainWindowHandle != IntPtr.Zero);
+            if (existing is not null)
+            {
+                ShowWindow(existing.MainWindowHandle, SW_RESTORE);
+                SetForegroundWindow(existing.MainWindowHandle);
+            }
             return;
         }
 
