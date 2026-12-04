@@ -569,29 +569,36 @@ public partial class MainForm : Form
     private Panel BuildNavSearchBox()
     {
         var wrap = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Theme.SidebarBg, Padding = new Padding(10, 4, 10, 6) };
-        var box = new Guna2TextBox
+
+        // Tạo Guna2TextBox sau khi form đã Shown (handle đã tạo, message loop đã chạy) thay vì ngay trong
+        // constructor — tạo quá sớm (trước khi message pump chạy) khiến các bộ gõ kiểu Unikey không bắt được
+        // cửa sổ để ráp dấu, gõ ra chữ thô không dấu dù mọi ô nhập khác (tạo lazy lúc mở tab) vẫn gõ được.
+        Shown += (_, _) =>
         {
-            Dock = DockStyle.Fill,
-            PlaceholderText = Strings.T("🔎 Tìm chức năng...", "🔎 Find a feature..."),
-            ForeColor = Color.White,
-            FillColor = Theme.NavHoverBg,
-            BorderColor = Theme.SidebarSeparator,
-            Font = Theme.FontSmall,
+            var box = new Guna2TextBox
+            {
+                Dock = DockStyle.Fill,
+                PlaceholderText = Strings.T("🔎 Tìm chức năng...", "🔎 Find a feature..."),
+                ForeColor = Color.White,
+                FillColor = Theme.NavHoverBg,
+                BorderColor = Theme.SidebarSeparator,
+                Font = Theme.FontSmall,
+            };
+            var filterTimer = new System.Windows.Forms.Timer { Interval = 150 };
+            filterTimer.Tick += (_, _) => { filterTimer.Stop(); FilterNav(box.Text); };
+            box.TextChanged += (_, _) => { filterTimer.Stop(); filterTimer.Start(); };
+            box.Disposed += (_, _) => filterTimer.Dispose();
+            box.KeyDown += (_, e) =>
+            {
+                if (e.KeyCode != Keys.Enter) return;
+                e.SuppressKeyPress = true;
+                var firstMatch = _navGroups.SelectMany(g => g.Items).FirstOrDefault(n => n.Visible);
+                if (firstMatch is null) return;
+                SwitchTab(firstMatch.TabKey);
+            };
+            wrap.Controls.Add(box);
+            _navSearchBox = box;
         };
-        var filterTimer = new System.Windows.Forms.Timer { Interval = 150 };
-        filterTimer.Tick += (_, _) => { filterTimer.Stop(); FilterNav(box.Text); };
-        box.TextChanged += (_, _) => { filterTimer.Stop(); filterTimer.Start(); };
-        box.Disposed += (_, _) => filterTimer.Dispose();
-        box.KeyDown += (_, e) =>
-        {
-            if (e.KeyCode != Keys.Enter) return;
-            e.SuppressKeyPress = true;
-            var firstMatch = _navGroups.SelectMany(g => g.Items).FirstOrDefault(n => n.Visible);
-            if (firstMatch is null) return;
-            SwitchTab(firstMatch.TabKey);
-        };
-        wrap.Controls.Add(box);
-        _navSearchBox = box;
         return wrap;
     }
 
