@@ -578,7 +578,7 @@ public partial class MainForm : Form
 
     // ------------------------------------------------------------ Nav search
 
-    private Guna2TextBox BuildNavSearchBox()
+    private Panel BuildNavSearchBox()
     {
         var wrap = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Theme.SidebarBg, Padding = new Padding(10, 4, 10, 6) };
         var box = new Guna2TextBox
@@ -601,7 +601,7 @@ public partial class MainForm : Form
         };
         wrap.Controls.Add(box);
         _navSearchBox = box;
-        return box;
+        return wrap;
     }
 
     private void FilterNav(string query)
