@@ -1,0 +1,14 @@
+## .NET / Visual Studio
+bin/
+obj/
+*.user
+*.suo
+.vs/
+
+## Build output / publish artifacts
+publish/
+*.pdb
+
+## OS
+Thumbs.db
+desktop.ini

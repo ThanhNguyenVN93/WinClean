@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/frm_cleanup/frm_cleanup.csproj" />
+  </Folder>
+</Solution>

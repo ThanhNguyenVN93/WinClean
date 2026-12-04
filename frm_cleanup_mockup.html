@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>frm_cleanup v1.0.0</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",sans-serif;font-size:13px;background:#1a1a2e;display:flex;align-items:center;justify-content:center;min-height:100vh}
+.app{display:flex;width:860px;height:580px;border-radius:10px;overflow:hidden;border:1px solid #333;box-shadow:0 12px 40px rgba(0,0,0,0.6)}
+.sidebar{width:200px;background:#0d2137;display:flex;flex-direction:column;flex-shrink:0}
+.sb-head{padding:14px 16px 12px;background:#0a1b2e;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;gap:9px}
+.sb-logo{width:24px;height:24px;background:#2471a3;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.sb-title{color:#fff;font-size:14px;font-weight:600}
+.sb-ver{color:#3d6a8a;font-size:10px;margin-top:1px}
+.nav-group{padding:8px 0}
+.nav-label{padding:5px 16px 3px;font-size:10px;color:#2d5a7a;text-transform:uppercase;letter-spacing:0.5px;font-weight:600}
+.nav-item{padding:8px 16px;color:#7eaac8;cursor:pointer;display:flex;align-items:center;gap:9px;font-size:12px;transition:all 0.12s;border-left:3px solid transparent;user-select:none}
+.nav-item:hover{background:rgba(255,255,255,0.06);color:#b8d4e8}
+.nav-item.active{background:rgba(255,255,255,0.11);color:#fff;border-left-color:#3498db}
+.nav-icon{font-size:14px;width:16px;text-align:center;flex-shrink:0}
+.nav-badge{margin-left:auto;background:#c0392b;color:#fff;font-size:10px;padding:1px 5px;border-radius:8px;font-weight:600}
+.nav-sep{height:1px;background:rgba(255,255,255,0.07);margin:3px 10px}
+.sidebar-footer{margin-top:auto;padding:8px 0;border-top:1px solid rgba(255,255,255,0.07)}
+.main{flex:1;background:#f5f5f5;display:flex;flex-direction:column;min-width:0}
+.topbar{padding:11px 20px 10px;border-bottom:1px solid #ddd;background:#fff;flex-shrink:0;display:flex;align-items:center;justify-content:space-between}
+.topbar-left{display:flex;align-items:center;gap:9px}
+.topbar-icon{font-size:17px}
+.topbar-title{font-size:15px;font-weight:600;color:#1a1a1a}
+.topbar-desc{font-size:11px;color:#999;margin-top:1px}
+.content{flex:1;overflow-y:auto;padding:16px 20px}
+.section-label{font-size:11px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:7px}
+.card{background:#fff;border:1px solid #e0e0e0;border-radius:8px;padding:12px 14px;margin-bottom:10px}
+.card-title{font-size:13px;font-weight:600;color:#1a1a1a;margin-bottom:2px}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 14px;border-radius:6px;border:1px solid #ccc;background:#fff;color:#333;font-size:12px;cursor:pointer;font-family:inherit;transition:all 0.1s}
+.btn:hover{background:#f0f0f0;border-color:#aaa}
+.btn.primary{background:#2471a3;color:#fff;border-color:#1a5276}
+.btn.primary:hover{background:#1a5276}
+.btn.danger{background:#e74c3c;color:#fff;border-color:#c0392b}
+.btn.danger:hover{background:#c0392b}
+.btn.success{background:#27ae60;color:#fff;border-color:#1e8449}
+.btn:disabled{opacity:0.5;cursor:not-allowed}
+.tag{display:inline-block;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:500}
+.tag.blue{background:#d6eaf8;color:#1a5276}
+.tag.gray{background:#eee;color:#666}
+.tab{display:none}
+.tab.active{display:block}
+.prog-wrap{margin:10px 0}
+.prog-bg{height:5px;background:#e0e0e0;border-radius:3px;overflow:hidden}
+.prog-fill{height:100%;border-radius:3px;transition:width 0.2s}
+.prog-fill.blue{background:#2471a3}
+.prog-fill.green{background:#27ae60}
+.prog-path-text{font-size:11px;color:#666;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:Consolas,monospace}
+.data-table{width:100%;border-collapse:collapse;font-size:12px}
+.data-table th{text-align:left;padding:7px 10px;background:#f0f0f0;border-bottom:1px solid #ddd;font-weight:600;color:#555;font-size:11px}
+.data-table td{padding:7px 10px;border-bottom:1px solid #f0f0f0;color:#333;vertical-align:middle}
+.data-table tr:hover td{background:#f8f8f8}
+.module-list{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
+.module-row{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#fff;border:1px solid #e0e0e0;border-radius:7px;cursor:pointer;transition:all 0.1s}
+.module-row:hover{background:#f0f7ff;border-color:#aed6f1}
+.module-row.on{border-color:#2471a3;background:#ebf5fb}
+.module-row input[type=checkbox]{width:14px;height:14px;cursor:pointer;accent-color:#2471a3;flex-shrink:0}
+.module-name{flex:1;color:#1a1a1a;font-weight:500}
+.module-desc{font-size:11px;color:#999}
+.scan-area{display:flex;flex-direction:column;align-items:center;gap:14px;padding:4px 0}
+.scan-btn-wrap{position:relative;margin-bottom:16px}
+.scan-btn{width:110px;height:110px;border-radius:50%;background:#2471a3;border:none;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;box-shadow:0 0 0 8px rgba(36,113,163,0.15),0 0 0 16px rgba(36,113,163,0.07);transition:transform 0.15s}
+.scan-btn:hover{transform:scale(1.05)}
+.scan-btn.scanning{background:#c0392b;box-shadow:0 0 0 8px rgba(192,57,43,0.15),0 0 0 16px rgba(192,57,43,0.07)}
+.scan-btn .bi{font-size:28px}
+.scan-btn .bl{font-size:11px;font-weight:600}
+.scan-pct{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:12px;color:#2471a3;font-weight:700;display:none;white-space:nowrap}
+.opts-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:center}
+.opt-label{display:flex;align-items:center;gap:6px;font-size:12px;color:#555;cursor:pointer;user-select:none}
+.opt-label input[type=checkbox]{width:14px;height:14px;cursor:pointer;accent-color:#2471a3}
+.sd-select{font-size:12px;padding:4px 8px;border:1px solid #ccc;border-radius:5px;background:#fff;color:#333;cursor:pointer}
+.result-box{padding:9px 16px;border-radius:7px;font-size:12px;text-align:center;display:none}
+.result-box.ok{background:#eafaf1;border:1px solid #a9dfbf;color:#1e8449}
+.countdown-box{padding:9px 16px;background:#fef9e7;border:1px solid #f0d080;border-radius:7px;color:#7d6608;font-size:12px;text-align:center;display:none}
+.countdown-box button{margin-left:8px;padding:2px 9px;border:1px solid #c9a800;border-radius:4px;background:#fff;color:#7d6608;cursor:pointer;font-size:11px}
+.reg-toolbar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.reg-stats{display:flex;gap:8px;margin-bottom:12px}
+.stat-card{flex:1;background:#fff;border:1px solid #e0e0e0;border-radius:7px;padding:10px 12px;text-align:center}
+.stat-num{font-size:22px;font-weight:700;color:#2471a3}
+.stat-label{font-size:11px;color:#888;margin-top:2px}
+.reg-category{margin-bottom:4px}
+.reg-cat-head{display:flex;align-items:center;gap:8px;padding:7px 10px;background:#fff;border:1px solid #e0e0e0;border-radius:7px;cursor:pointer;transition:background 0.1s}
+.reg-cat-head:hover{background:#f8f8f8}
+.reg-cat-head input[type=checkbox]{accent-color:#2471a3;width:13px;height:13px}
+.reg-cat-name{flex:1;font-weight:500;color:#1a1a1a}
+.reg-cat-count{font-size:11px;color:#e74c3c;font-weight:600}
+.reg-cat-arrow{color:#aaa;font-size:10px;transition:transform 0.15s}
+.reg-cat-arrow.open{transform:rotate(90deg)}
+.reg-items{display:none;padding:4px 0 4px 24px}
+.reg-item{font-size:11px;color:#555;padding:3px 0;font-family:Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tracks-group{margin-bottom:12px}
+.tracks-group-title{font-size:12px;font-weight:600;color:#333;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid #eee;display:flex;align-items:center;gap:8px}
+.tracks-row{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:5px;cursor:pointer;transition:background 0.1s}
+.tracks-row:hover{background:#f5f5f5}
+.tracks-row input[type=checkbox]{accent-color:#2471a3;width:13px;height:13px;flex-shrink:0}
+.tracks-name{flex:1;font-size:12px;color:#333}
+.temp-row{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#fff;border:1px solid #e0e0e0;border-radius:7px;margin-bottom:5px;transition:all 0.1s}
+.temp-row.on{border-color:#2471a3;background:#ebf5fb}
+.temp-name{flex:1;font-weight:500;color:#1a1a1a}
+.temp-size{font-size:11px;font-weight:600;color:#2471a3;white-space:nowrap}
+.temp-path{font-size:11px;color:#999;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.restore-row{display:flex;align-items:center;gap:10px;padding:9px 12px;background:#fff;border:1px solid #e0e0e0;border-radius:7px;margin-bottom:6px}
+.restore-icon{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.restore-info{flex:1}
+.restore-name{font-weight:500;color:#1a1a1a;font-size:12px}
+.restore-date{font-size:11px;color:#999}
+.log-entry{display:flex;gap:8px;padding:5px 8px;border-radius:5px;font-size:11px;font-family:Consolas,monospace;line-height:1.5}
+.log-entry:hover{background:#f5f5f5}
+.log-time{color:#999;flex-shrink:0}
+.log-module{font-weight:600;flex-shrink:0;min-width:90px}
+.log-module.reg{color:#2471a3}
+.log-module.tmp{color:#8e44ad}
+.log-module.trk{color:#16a085}
+.log-module.sys{color:#e67e22}
+.log-action{color:#333;flex:1}
+.setting-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #f0f0f0}
+.setting-row:last-child{border-bottom:none}
+.setting-info{flex:1}
+.setting-title{font-size:13px;color:#1a1a1a;font-weight:500}
+.setting-desc{font-size:11px;color:#999;margin-top:2px}
+.toggle{position:relative;display:inline-block;width:36px;height:20px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0}
+.slider{position:absolute;cursor:pointer;inset:0;background:#ccc;border-radius:20px;transition:0.2s}
+.slider:before{content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;background:white;border-radius:50%;transition:0.2s}
+input:checked+.slider{background:#2471a3}
+input:checked+.slider:before{transform:translateX(16px)}
+.ignore-toolbar{display:flex;gap:8px;margin-bottom:10px}
+.statusbar{padding:6px 16px;background:#0d2137;color:#4a7a9b;font-size:11px;display:flex;gap:14px;flex-shrink:0;border-top:1px solid #0a1b2e;align-items:center}
+.status-dot{width:7px;height:7px;border-radius:50%;background:#27ae60;flex-shrink:0}
+.empty-st{text-align:center;padding:30px;color:#bbb}
+.empty-st .ei{font-size:28px;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="sidebar">
+    <div class="sb-head">
+      <div class="sb-logo">&#x1F9F9;</div>
+      <div><div class="sb-title">frm_cleanup</div><div class="sb-ver">v1.0.0</div></div>
+    </div>
+    <div style="overflow-y:auto;flex:1">
+      <div class="nav-group">
+        <div class="nav-item active" data-tab="oneclick" onclick="goTab(this)"><span class="nav-icon">&#x26A1;</span>1-Click Maintenance</div>
+      </div>
+      <div class="nav-sep"></div>
+      <div class="nav-group">
+        <div class="nav-label">Cleaner</div>
+        <div class="nav-item" data-tab="registry" onclick="goTab(this)"><span class="nav-icon">&#x1F5C2;&#xFE0F;</span>Registry Cleaner<span class="nav-badge" id="reg-badge">47</span></div>
+        <div class="nav-item" data-tab="tracks" onclick="goTab(this)"><span class="nav-icon">&#x1F441;&#xFE0F;</span>Tracks Eraser<span class="nav-badge" id="trk-badge" style="display:none"></span></div>
+        <div class="nav-item" data-tab="temp" onclick="goTab(this)"><span class="nav-icon">&#x1F5D1;&#xFE0F;</span>Temp Files<span class="nav-badge" id="tmp-badge" style="display:none"></span></div>
+      </div>
+      <div class="nav-sep"></div>
+      <div class="nav-group">
+        <div class="nav-label">Management</div>
+        <div class="nav-item" data-tab="restore" onclick="goTab(this)"><span class="nav-icon">&#x1F504;</span>Restore Center</div>
+        <div class="nav-item" data-tab="ignore" onclick="goTab(this)"><span class="nav-icon">&#x1F6AB;</span>Ignore List</div>
+        <div class="nav-item" data-tab="logs" onclick="goTab(this)"><span class="nav-icon">&#x1F4CB;</span>Logs</div>
+      </div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="nav-item" data-tab="settings" onclick="goTab(this)"><span class="nav-icon">&#x2699;&#xFE0F;</span>Settings</div>
+    </div>
+  </div>
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-left">
+        <span class="topbar-icon" id="t-icon">&#x26A1;</span>
+        <div><div class="topbar-title" id="t-title">1-Click Maintenance</div><div class="topbar-desc" id="t-desc">Scan va don dep tat ca trong mot lan</div></div>
+      </div>
+      <div style="font-size:11px;color:#bbb;text-align:right">ThanhCode93<br>v1.0.0</div>
+    </div>
+    <div class="content">
+
+      <div class="tab active" id="tab-oneclick">
+        <div class="section-label">Chon module</div>
+        <div class="module-list">
+          <label class="module-row on" id="row-reg"><input type="checkbox" checked id="cb-reg" onchange="syncRow(this,this.closest(label))"><span class="module-name">Registry Cleaner</span><span class="module-desc">Registry rac, shortcut hong, MUI cache</span></label>
+          <label class="module-row on" id="row-sh"><input type="checkbox" checked id="cb-sh"><span class="module-name">Shortcuts Fixer</span><span class="module-desc">Shortcut tro file khong ton tai</span></label>
+          <label class="module-row" id="row-tr"><input type="checkbox" id="cb-tr"><span class="module-name">Tracks Eraser</span><span class="module-desc">Lich su, MRU, browser history</span></label>
+          <label class="module-row on" id="row-tmp"><input type="checkbox" checked id="cb-tmp"><span class="module-name">Temporary Files Cleaner</span><span class="module-desc">Temp, cache, dump files</span></label>
+          <label class="module-row" id="row-st"><input type="checkbox" id="cb-st"><span class="module-name">Startup Manager</span><span class="module-desc">Chuong trinh khoi dong cung Windows</span></label>
+        </div>
+        <div class="scan-area">
+          <div class="scan-btn-wrap">
+            <button class="scan-btn" id="scanBtn" onclick="toggleScan()">
+              <div class="bi" id="scanIcon">&#x1F50D;</div>
+              <div class="bl" id="scanLabel">Scan for Issues</div>
+            </button>
+            <div class="scan-pct" id="scanPct"></div>
+          </div>
+          <div class="opts-row">
+            <label class="opt-label"><input type="checkbox" checked id="autoRepair"> Automatically repair</label>
+            <label class="opt-label"><input type="checkbox" id="sdCheck" onchange="toggleSd()"> Shut down PC after</label>
+            <select class="sd-select" id="sdSel" style="display:none"><option>Shut down</option><option>Restart</option><option>Hibernate</option><option>Sleep</option></select>
+          </div>
+          <div class="prog-wrap" id="ocProgress" style="width:100%;display:none">
+            <div class="prog-path-text" id="ocPath">Dang chuan bi...</div>
+            <div class="prog-bg"><div class="prog-fill blue" id="ocFill" style="width:0%"></div></div>
+            <div style="display:flex;justify-content:space-between;margin-top:4px;font-size:11px;color:#999">
+              <span id="ocModule">Khoi dong...</span><span id="ocPct">0%</span>
+            </div>
+          </div>
+          <div class="result-box ok" id="ocResult"></div>
+          <div class="countdown-box" id="cdBox"><span id="cdText"></span><button onclick="cancelCd()">Huy</button></div>
+        </div>
+      </div>
+
+      <div class="tab" id="tab-registry">
+        <div class="reg-toolbar">
+          <button class="btn primary" id="regScanBtn" onclick="regScan()">&#x1F50D; Scan Registry</button>
+          <button class="btn" id="regFixBtn" onclick="regFix()" disabled>&#x1F527; Fix Selected</button>
+          <button class="btn" onclick="alert('Backup .reg da luu:
+%APPDATA%\frm_cleanup\Backups\')">&#x1F4BE; Backup</button>
+          <button class="btn danger" id="regUndoBtn" style="display:none" onclick="regUndo()">&#x21A9;&#xFE0F; Undo Last Fix</button>
+        </div>
+        <div class="reg-stats" id="regStats" style="display:none">
+          <div class="stat-card"><div class="stat-num" id="rs-total">0</div><div class="stat-label">Tong van de</div></div>
+          <div class="stat-card"><div class="stat-num" id="rs-sel" style="color:#27ae60">0</div><div class="stat-label">Da chon</div></div>
+          <div class="stat-card"><div class="stat-num" id="rs-fixed" style="color:#e74c3c">0</div><div class="stat-label">Da fix</div></div>
+        </div>
+        <div class="prog-wrap" id="regProgress" style="display:none">
+          <div class="prog-path-text" id="regPath">Dang scan...</div>
+          <div class="prog-bg"><div class="prog-fill blue" id="regFill" style="width:0%"></div></div>
+        </div>
+        <div id="regCategories"></div>
+      </div>
+
+      <div class="tab" id="tab-tracks">
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <button class="btn primary" onclick="trackScan()">&#x1F50D; Scan Tracks</button>
+          <button class="btn danger" id="trkEraseBtn" onclick="trackErase()" disabled>&#x1F5D1;&#xFE0F; Erase Selected</button>
+        </div>
+        <div class="prog-wrap" id="trkProgress" style="display:none">
+          <div class="prog-path-text" id="trkPath">Dang scan...</div>
+          <div class="prog-bg"><div class="prog-fill green" id="trkFill" style="width:0%"></div></div>
+        </div>
+        <div id="trkContent"><div class="empty-st"><div class="ei">&#x1F441;&#xFE0F;</div><div>Nhan Scan Tracks de kiem tra dau vet</div></div></div>
+      </div>
+
+      <div class="tab" id="tab-temp">
+        <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center">
+          <button class="btn primary" onclick="tempScan()">&#x1F50D; Scan Temp Files</button>
+          <button class="btn danger" id="tmpCleanBtn" onclick="tempClean()" disabled>&#x1F5D1;&#xFE0F; Clean Selected</button>
+          <span id="tmpTotalSize" style="font-size:12px;color:#2471a3;font-weight:600;margin-left:4px"></span>
+        </div>
+        <div class="prog-wrap" id="tmpProgress" style="display:none">
+          <div class="prog-path-text" id="tmpPath">Dang scan...</div>
+          <div class="prog-bg"><div class="prog-fill blue" id="tmpFill" style="width:0%"></div></div>
+        </div>
+        <div id="tmpContent"><div class="empty-st"><div class="ei">&#x1F5D1;&#xFE0F;</div><div>Nhan Scan Temp Files de bat dau</div></div></div>
+      </div>
+
+      <div class="tab" id="tab-restore">
+        <div style="font-size:12px;color:#666;margin-bottom:12px">Cac ban backup duoc tao tu dong truoc moi lan fix.</div>
+        <div id="restoreList">
+          <div class="restore-row"><div class="restore-icon" style="background:#d6eaf8">&#x1F4BE;</div><div class="restore-info"><div class="restore-name">Registry Backup - Truoc fix lan 1</div><div class="restore-date">02/12/2026 15:42:11 - <span style="color:#2471a3;font-weight:600">12 KB</span></div></div><button class="btn" onclick="alert('Restore thanh cong!')">&#x21A9;&#xFE0F; Restore</button><button class="btn danger" onclick="this.closest('.restore-row').remove()">&#x1F5D1;&#xFE0F;</button></div>
+          <div class="restore-row"><div class="restore-icon" style="background:#d5f5e3">&#x1F4BE;</div><div class="restore-info"><div class="restore-name">Registry Backup - Truoc fix lan 2</div><div class="restore-date">01/12/2026 09:17:33 - <span style="color:#2471a3;font-weight:600">8 KB</span></div></div><button class="btn" onclick="alert('Restore thanh cong!')">&#x21A9;&#xFE0F; Restore</button><button class="btn danger" onclick="this.closest('.restore-row').remove()">&#x1F5D1;&#xFE0F;</button></div>
+          <div class="restore-row"><div class="restore-icon" style="background:#fdebd0">&#x1F4BE;</div><div class="restore-info"><div class="restore-name">Registry Backup - 1-Click Maintenance</div><div class="restore-date">28/11/2026 20:05:49 - <span style="color:#2471a3;font-weight:600">19 KB</span></div></div><button class="btn" onclick="alert('Restore thanh cong!')">&#x21A9;&#xFE0F; Restore</button><button class="btn danger" onclick="this.closest('.restore-row').remove()">&#x1F5D1;&#xFE0F;</button></div>
+        </div>
+        <div style="margin-top:12px;padding-top:10px;border-top:1px solid #eee;display:flex;align-items:center;gap:10px">
+          <button class="btn danger" onclick="if(confirm('Xoa tat ca backup?'))document.getElementById('restoreList').innerHTML=''">&#x1F5D1;&#xFE0F; Xoa tat ca</button>
+          <span style="font-size:11px;color:#999">%APPDATA%rm_cleanup\Backups\</span>
+        </div>
+      </div>
+
+      <div class="tab" id="tab-ignore">
+        <div class="ignore-toolbar">
+          <button class="btn primary" onclick="addIgnore()">+ Them thu cong</button>
+          <button class="btn" onclick="alert('Da export ignore_registry.json')">&#x1F4E4; Export JSON</button>
+          <button class="btn" onclick="alert('Import thanh cong! 4 entries da them.')">&#x1F4E5; Import JSON</button>
+          <button class="btn danger" onclick="delIgnore()">&#x1F5D1;&#xFE0F; Xoa da chon</button>
+        </div>
+        <table class="data-table">
+          <thead><tr><th style="width:30px"><input type="checkbox" id="ignoreAll" onchange="checkAllIgnore(this)" style="accent-color:#2471a3"></th><th>Registry Key / Path</th><th>Ngay them</th><th>Loai</th></tr></thead>
+          <tbody id="ignoreTbody">
+            <tr><td><input type="checkbox" style="accent-color:#2471a3"></td><td style="font-family:Consolas;font-size:11px">HKEY_CLASSES_ROOT\.eml</td><td style="color:#999">Built-in</td><td><span class="tag blue">whitelist</span></td></tr>
+            <tr><td><input type="checkbox" style="accent-color:#2471a3"></td><td style="font-family:Consolas;font-size:11px">Applications	askmgr.exe</td><td style="color:#999">Built-in</td><td><span class="tag blue">whitelist</span></td></tr>
+            <tr><td><input type="checkbox" style="accent-color:#2471a3"></td><td style="font-family:Consolas;font-size:11px">HKCU\SOFTWARE\MyApp\CustomKey</td><td style="color:#999">02/12/2026</td><td><span class="tag gray">user</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="tab" id="tab-logs">
+        <div style="display:flex;gap:8px;margin-bottom:10px;align-items:center">
+          <button class="btn" onclick="alert('Mo thu muc:
+%APPDATA%\frm_cleanup\Logs\')">&#x1F4C1; Mo Log Folder</button>
+          <button class="btn danger" onclick="if(confirm('Xoa tat ca log?'))document.getElementById('logBody').innerHTML=''">&#x1F5D1;&#xFE0F; Xoa tat ca</button>
+          <select class="sd-select" style="margin-left:auto" onchange="filterLog(this.value)"><option value="">Tat ca module</option><option value="reg">Registry</option><option value="tmp">Temp Files</option><option value="trk">Tracks</option><option value="sys">System</option></select>
+        </div>
+        <div style="background:#fff;border:1px solid #e0e0e0;border-radius:7px;overflow:auto;max-height:400px"><div id="logBody"></div></div>
+      </div>
+
+      <div class="tab" id="tab-settings">
+        <div class="card">
+          <div class="card-title" style="margin-bottom:10px">&#x2699;&#xFE0F; Tuy chinh chung</div>
+          <div class="setting-row"><div class="setting-info"><div class="setting-title">Tu dong backup truoc khi fix</div><div class="setting-desc">Luu file .reg backup vao Backups\ truoc moi lan fix</div></div><label class="toggle"><input type="checkbox" checked><span class="slider"></span></label></div>
+          <div class="setting-row"><div class="setting-info"><div class="setting-title">Chay voi quyen Administrator</div><div class="setting-desc">Yeu cau UAC khi mo app</div></div><label class="toggle"><input type="checkbox" checked><span class="slider"></span></label></div>
+          <div class="setting-row"><div class="setting-info"><div class="setting-title">Luu log sau moi lan chay</div><div class="setting-desc">Ghi file log vao Logs\</div></div><label class="toggle"><input type="checkbox" checked><span class="slider"></span></label></div>
+          <div class="setting-row"><div class="setting-info"><div class="setting-title">Gioi han log files</div><div class="setting-desc">Tu dong xoa log cu hon N ngay</div></div><div style="display:flex;align-items:center;gap:6px"><input type="number" value="30" min="1" max="365" style="width:60px;padding:5px 8px;border:1px solid #ccc;border-radius:5px;font-size:12px;text-align:center"><span style="font-size:12px;color:#666">ngay</span></div></div>
+        </div>
+        <div class="card">
+          <div class="card-title" style="margin-bottom:10px">&#x23F0; Tu dong chay 1-Click</div>
+          <div class="setting-row"><div class="setting-info"><div class="setting-title">Bat lich tu dong</div><div class="setting-desc">Tu dong chay 1-Click Maintenance theo lich</div></div><label class="toggle"><input type="checkbox" id="schedToggle" onchange="toggleSched()"><span class="slider"></span></label></div>
+          <div id="schedOpts" style="display:none"><div class="setting-row"><div class="setting-info"><div class="setting-title">Tan suat</div></div><select class="sd-select"><option>Hang ngay</option><option>Hang tuan</option><option>Hang thang</option></select></div></div>
+        </div>
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <button class="btn success" onclick="alert('Da luu settings!')">&#x1F4BE; Luu Settings</button>
+          <button class="btn" onclick="if(confirm('Reset ve mac dinh?'))alert('Da reset!')">&#x21A9;&#xFE0F; Reset mac dinh</button>
+        </div>
+      </div>
+
+    </div>
+    <div class="statusbar">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">San sang</span>
+      <span id="statusExtra" style="color:#3d6a8a"></span>
+      <span style="margin-left:auto">ThanhCode93 - frm_cleanup v1.0.0</span>
+    </div>
+  </div>
+</div>
+<script>
+var tabMeta={oneclick:{icon:'&#x26A1;',title:'1-Click Maintenance',desc:'Scan va don dep tat ca trong mot lan'},registry:{icon:'&#x1F5C2;',title:'Registry Cleaner',desc:'Quet va sua registry loi'},tracks:{icon:'&#x1F441;',title:'Tracks Eraser',desc:'Xoa dau vet hoat dong'},temp:{icon:'&#x1F5D1;',title:'Temporary Files Cleaner',desc:'Don file tam cache'},restore:{icon:'&#x1F504;',title:'Restore Center',desc:'Quan ly backup va restore'},ignore:{icon:'&#x1F6AB;',title:'Ignore List',desc:'Danh sach bo qua khi scan'},logs:{icon:'&#x1F4CB;',title:'Logs',desc:'Lich su hoat dong'},settings:{icon:'&#x2699;',title:'Settings',desc:'Cau hinh tuy chinh'}};
+function goTab(el){document.querySelectorAll('.nav-item').forEach(function(n){n.classList.remove('active')});el.classList.add('active');var tab=el.getAttribute('data-tab');document.querySelectorAll('.tab').forEach(function(t){t.classList.remove('active')});document.getElementById('tab-'+tab).classList.add('active');var m=tabMeta[tab];document.getElementById('t-icon').innerHTML=m.icon;document.getElementById('t-title').textContent=m.title;document.getElementById('t-desc').textContent=m.desc;if(tab==='logs')renderLogs();}
+function setStatus(text,extra,color){document.getElementById('statusText').textContent=text;document.getElementById('statusExtra').textContent=extra||'';document.getElementById('statusDot').style.background=color||'#27ae60';}
+var ocScanning=false,ocTimer=null,ocProg=0,cdTimer=null,cdSec=0;
+var ocPaths=['HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\RunMRU','HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList','C:\Temp\~DF4A32B.tmp','%LOCALAPPDATA%\Microsoft\Windows\INetCache\IE\'];
+document.addEventListener('DOMContentLoaded',function(){document.querySelectorAll('.module-row input[type=checkbox]').forEach(function(cb){cb.addEventListener('change',function(){cb.closest('.module-row').classList.toggle('on',cb.checked);});});});
+function toggleSd(){document.getElementById('sdSel').style.display=document.getElementById('sdCheck').checked?'inline-block':'none';}
+function toggleScan(){if(ocScanning){ocStop();return;}var mods=[];[['cb-reg','Registry Cleaner'],['cb-sh','Shortcuts Fixer'],['cb-tr','Tracks Eraser'],['cb-tmp','Temp Cleaner'],['cb-st','Startup Manager']].forEach(function(p){if(document.getElementById(p[0]).checked)mods.push(p[1]);});if(!mods.length){alert('Chon it nhat 1 module!');return;}ocStart(mods);}
+function ocStart(mods){ocScanning=true;ocProg=0;document.getElementById('ocResult').style.display='none';document.getElementById('cdBox').style.display='none';var btn=document.getElementById('scanBtn');btn.classList.add('scanning');document.getElementById('scanIcon').innerHTML='&#x23F9;';document.getElementById('scanLabel').textContent='Stop';document.getElementById('scanPct').style.display='block';document.getElementById('ocProgress').style.display='block';setStatus('Dang scan...','','#e67e22');var pi=0,mi=0;ocTimer=setInterval(function(){ocProg+=(Math.random()*3+1);if(ocProg>100)ocProg=100;var w=Math.round(ocProg);document.getElementById('ocFill').style.width=w+'%';document.getElementById('ocPct').textContent=w+'%';document.getElementById('scanPct').textContent=w+'%';document.getElementById('ocPath').textContent=ocPaths[pi%ocPaths.length];document.getElementById('ocModule').textContent='Scan: '+mods[mi%mods.length];pi++;if(pi%3===0)mi++;if(ocProg>=100)ocFinish(mods);},140);}
+function ocStop(){clearInterval(ocTimer);ocScanning=false;document.getElementById('scanBtn').classList.remove('scanning');document.getElementById('scanIcon').innerHTML='&#x1F50D;';document.getElementById('scanLabel').textContent='Scan for Issues';document.getElementById('scanPct').style.display='none';document.getElementById('ocProgress').style.display='none';setStatus('Da dung','','#e74c3c');}
+function ocFinish(mods){clearInterval(ocTimer);ocScanning=false;document.getElementById('scanBtn').classList.remove('scanning');document.getElementById('scanIcon').innerHTML='&#x1F50D;';document.getElementById('scanLabel').textContent='Scan for Issues';document.getElementById('scanPct').style.display='none';var parts=[];if(mods.indexOf('Registry Cleaner')>=0){parts.push('Registry: 47 issues');addLog('reg','Registry Cleaner','Fixed 47 registry issues');}if(mods.indexOf('Shortcuts Fixer')>=0){parts.push('Shortcuts: 12');addLog('reg','Registry Cleaner','Cleaned 12 invalid shortcuts');}if(mods.indexOf('Tracks Eraser')>=0){parts.push('Tracks: 318');addLog('trk','Tracks Eraser','Erased 318 track items');}if(mods.indexOf('Temp Cleaner')>=0){parts.push('Temp: 622MB');addLog('tmp','Temp Files','Freed 622MB temp files');}if(mods.indexOf('Startup Manager')>=0)parts.push('Startup: 3 disabled');document.getElementById('reg-badge').textContent='0';var rb=document.getElementById('ocResult');rb.textContent='Hoan tat! '+parts.join(' | ');rb.style.display='block';setStatus('Scan hoan tat',parts.join(' | '),'#27ae60');if(document.getElementById('sdCheck').checked)startCd(document.getElementById('sdSel').value);}
+function startCd(action){cdSec=30;var box=document.getElementById('cdBox'),t=document.getElementById('cdText');box.style.display='block';t.textContent='Se '+action+' sau '+cdSec+' giay...';cdTimer=setInterval(function(){cdSec--;t.textContent='Se '+action+' sau '+cdSec+' giay...';if(cdSec<=0){clearInterval(cdTimer);box.style.display='none';}},1000);}
+function cancelCd(){clearInterval(cdTimer);document.getElementById('cdBox').style.display='none';}
+var regData={'Unused Software (MUI Cache)':{count:14,items:['HKCU\SOFTWARE\Classes\MuiCache\26\@devmgr.dll,-4057','HKCU\SOFTWARE\Classes\MuiCache\26\@OldApp2022']},'Invalid File Extensions':{count:8,items:['HKCR\.bak (no handler)','HKCR\.tmp2 (broken ProgID)','HKCR\.old (deleted ProgID)']},'Invalid Shortcuts (AppPaths)':{count:12,items:['HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\oldapp.exe','HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\removed2023.exe']},'Outdated Software Locations':{count:7,items:['HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{OldApp2022}','HKCU\SOFTWARE\OldCompany\OldProduct2021']},'Shared DLLs (count=0)':{count:4,items:['HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\SharedDLLs\C:\Program Files\Old\lib.dll']},'RunMRU / Typed History':{count:2,items:['HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\RunMRU','HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\TypedPaths']}};
+var regScanned=false,regFixed=0;
+function regScan(){document.getElementById('regProgress').style.display='block';document.getElementById('regCategories').innerHTML='';document.getElementById('regStats').style.display='none';document.getElementById('regScanBtn').disabled=true;setStatus('Dang scan Registry...','','#e67e22');var p=0,pi=0,pp=['HKCU\SOFTWARE\Classes\MuiCache\...','HKLM\SOFTWARE\...\Uninstall\...','HKCR\.bak','HKLM\SOFTWARE\...\App Paths\...'];var t=setInterval(function(){p+=(Math.random()*5+2);if(p>100)p=100;document.getElementById('regFill').style.width=p+'%';document.getElementById('regPath').textContent='Scan: '+pp[pi++%pp.length];if(p>=100){clearInterval(t);document.getElementById('regProgress').style.display='none';buildRegCategories();document.getElementById('regScanBtn').disabled=false;regScanned=true;setStatus('Registry scan xong','47 van de tim thay','#27ae60');}},120);}
+function buildRegCategories(){var div=document.getElementById('regCategories');div.innerHTML='<div class="section-label">Ket qua scan - 47 van de</div>';var idx=0;Object.keys(regData).forEach(function(cat){var d=regData[cat];idx++;var uid='rc'+idx;var catDiv=document.createElement('div');catDiv.className='reg-category';var head=document.createElement('div');head.className='reg-cat-head';head.innerHTML='<input type="checkbox" checked onchange="updateRegSel()"><span class="reg-cat-name">'+cat+'</span><span class="reg-cat-count">'+d.count+' issues</span><span class="reg-cat-arrow" id="arr'+uid+'">&#x25B6;</span>';var items=document.createElement('div');items.className='reg-items';items.id='ri'+uid;d.items.forEach(function(it){var e=document.createElement('div');e.className='reg-item';e.textContent='- '+it;items.appendChild(e);});(function(u){head.onclick=function(ev){if(ev.target.type==='checkbox')return;var el=document.getElementById('ri'+u),arr=document.getElementById('arr'+u);var open=el.style.display==='block';el.style.display=open?'none':'block';arr.classList.toggle('open',!open);};})(uid);catDiv.appendChild(head);catDiv.appendChild(items);div.appendChild(catDiv);});document.getElementById('regStats').style.display='flex';document.getElementById('rs-total').textContent=47;document.getElementById('rs-sel').textContent=47;document.getElementById('rs-fixed').textContent=regFixed;document.getElementById('regFixBtn').disabled=false;}
+function updateRegSel(){var total=0;document.querySelectorAll('#regCategories .reg-cat-head input[type=checkbox]').forEach(function(cb){if(cb.checked){var c=cb.closest('.reg-cat-head').querySelector('.reg-cat-count').textContent;total+=parseInt(c);}});document.getElementById('rs-sel').textContent=total;}
+function regFix(){if(!regScanned){alert('Scan truoc!');return;}var sel=parseInt(document.getElementById('rs-sel').textContent)||0;if(!sel){alert('Khong co issue nao duoc chon!');return;}if(!confirm('Fix '+sel+' issues?
+
+Backup se duoc tao tu dong.'))return;regFixed+=sel;document.getElementById('rs-fixed').textContent=regFixed;document.getElementById('rs-sel').textContent=0;document.getElementById('reg-badge').textContent='0';document.getElementById('regUndoBtn').style.display='inline-flex';document.querySelectorAll('#regCategories .reg-cat-head input[type=checkbox]').forEach(function(cb){cb.checked=false;});addLog('reg','Registry Cleaner','Fixed '+sel+' issues - backup created');setStatus('Da fix '+sel+' issues','','#27ae60');alert('Fix xong '+sel+' issues!
+Backup: %APPDATA%\frm_cleanup\Backups\');}
+function regUndo(){if(!confirm('Undo fix cuoi va restore tu backup?'))return;regFixed=0;document.getElementById('rs-fixed').textContent=0;document.getElementById('reg-badge').textContent='47';document.getElementById('regUndoBtn').style.display='none';addLog('sys','System','Registry restored from last backup');setStatus('Da undo fix','','#e67e22');alert('Da restore tu backup!');}
+var trkData=[{group:'Windows',items:['Run history (RunMRU) - 18 items','Typed paths - 12 items','Clipboard history - 34 items','Recent documents - 47 items','Jump list data - 8 entries','Windows search history - 23 items']},{group:'Browsers',items:['Chrome - Cookies: 1247 / Cache: 212MB / History: 3842','Edge - Cookies: 384 / Cache: 87MB / History: 924','Firefox - History: 512 / Cache: 44MB']},{group:'Applications MRU',items:['WinRAR - 7 recent files','VLC Player - 12 recent files','SumatraPDF - 4 recent files','Notepad++ - 15 recent sessions']}];
+function trackScan(){document.getElementById('trkProgress').style.display='block';document.getElementById('trkContent').innerHTML='';document.getElementById('trkEraseBtn').disabled=true;var p=0,pi=0;setStatus('Dang scan Tracks...','','#e67e22');var lb=['History','Cookies','Cache','Jump Lists','MRU'];var t=setInterval(function(){p+=(Math.random()*5+2);if(p>100)p=100;document.getElementById('trkFill').style.width=p+'%';document.getElementById('trkPath').textContent='Scan: '+lb[pi++%lb.length];if(p>=100){clearInterval(t);document.getElementById('trkProgress').style.display='none';buildTracks();setStatus('Tracks scan xong','318 items','#27ae60');var b=document.getElementById('trk-badge');b.textContent='318';b.style.display='inline-block';}},100);}
+function buildTracks(){var div=document.getElementById('trkContent');div.innerHTML='';trkData.forEach(function(g){var gDiv=document.createElement('div');gDiv.className='tracks-group';var hdr=document.createElement('div');hdr.className='tracks-group-title';hdr.textContent=g.group;gDiv.appendChild(hdr);g.items.forEach(function(it){var row=document.createElement('div');row.className='tracks-row';row.innerHTML='<input type="checkbox" checked style="accent-color:#2471a3"><span class="tracks-name">'+it+'</span>';gDiv.appendChild(row);});div.appendChild(gDiv);});document.getElementById('trkEraseBtn').disabled=false;}
+function trackErase(){if(!confirm('Xoa tat ca tracks da chon?'))return;document.getElementById('trkContent').innerHTML='<div class="empty-st"><div class="ei">&#x2705;</div><div style="color:#27ae60">Da xoa 318 items thanh cong!</div></div>';document.getElementById('trkEraseBtn').disabled=true;var b=document.getElementById('trk-badge');b.textContent='0';b.style.display='none';addLog('trk','Tracks Eraser','Erased 318 track items');setStatus('Tracks da xoa xong','','#27ae60');}
+var tmpData=[{name:'Windows Temp Folder',path:'%TEMP% / %SystemRoot%\Temp',size:'312 MB',mb:312,on:true},{name:'Windows Update Cache',path:'%SystemRoot%\SoftwareDistribution\Download',size:'156 MB',mb:156,on:true},{name:'Memory Dump Files',path:'%SystemRoot%\Minidump\',size:'98 MB',mb:98,on:true},{name:'Chrome Cache',path:'%LOCALAPPDATA%\Google\Chrome\User Data\Default\Cache',size:'31 MB',mb:31,on:false},{name:'Edge Cache',path:'%LOCALAPPDATA%\Microsoft\Edge\User Data\Default\Cache',size:'18 MB',mb:18,on:false},{name:'Windows Error Reporting',path:'%LOCALAPPDATA%\CrashDumps\',size:'7 MB',mb:7,on:true}];
+function tempScan(){document.getElementById('tmpProgress').style.display='block';document.getElementById('tmpContent').innerHTML='';document.getElementById('tmpCleanBtn').disabled=true;document.getElementById('tmpTotalSize').textContent='';var p=0,pi=0;setStatus('Dang scan Temp...','','#e67e22');var lb=['Temp folders','Windows Update','Browser Cache','Crash Dumps'];var t=setInterval(function(){p+=(Math.random()*5+3);if(p>100)p=100;document.getElementById('tmpFill').style.width=p+'%';document.getElementById('tmpPath').textContent='Scan: '+lb[pi++%lb.length];if(p>=100){clearInterval(t);document.getElementById('tmpProgress').style.display='none';buildTemp();setStatus('Temp scan xong','622 MB tim thay','#27ae60');var b=document.getElementById('tmp-badge');b.textContent='622MB';b.style.display='inline-block';}},110);}
+function buildTemp(){var div=document.getElementById('tmpContent');div.innerHTML='';tmpData.forEach(function(it,idx){var row=document.createElement('div');row.className='temp-row'+(it.on?' on':'');row.innerHTML='<input type="checkbox"'+(it.on?' checked':'')+' id="tcb'+idx+'" style="accent-color:#2471a3"><span class="temp-name">'+it.name+'</span><span class="temp-size">'+it.size+'</span><span class="temp-path">'+it.path+'</span>';row.querySelector('input').addEventListener('change',function(){row.classList.toggle('on',this.checked);updateTmpTotal();});div.appendChild(row);});document.getElementById('tmpCleanBtn').disabled=false;updateTmpTotal();}
+function updateTmpTotal(){var total=0;tmpData.forEach(function(it,idx){var cb=document.getElementById('tcb'+idx);if(cb&&cb.checked)total+=it.mb;});document.getElementById('tmpTotalSize').textContent=total>0?'Tong: '+total+' MB da chon':'';}
+function tempClean(){var t=document.getElementById('tmpTotalSize').textContent;if(!t){alert('Chon it nhat 1 muc!');return;}if(!confirm('Don sach? '+t))return;document.getElementById('tmpContent').innerHTML='<div class="empty-st"><div class="ei">&#x2705;</div><div style="color:#27ae60">Da don sach 622 MB!</div></div>';document.getElementById('tmpCleanBtn').disabled=true;document.getElementById('tmpTotalSize').textContent='';var b=document.getElementById('tmp-badge');b.textContent='0';b.style.display='none';addLog('tmp','Temp Files','Cleaned 622 MB temp files');setStatus('Temp files da don xong','622 MB freed','#27ae60');}
+var logs=[];
+function pad(n){return n<10?'0'+n:''+n;}
+function addLog(type,module,action){var now=new Date();var ts=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds());logs.unshift({type:type,module:module,action:action,ts:ts});if(document.getElementById('tab-logs')&&document.getElementById('tab-logs').classList.contains('active'))renderLogs();}
+function renderLogs(filter){var div=document.getElementById('logBody');if(!div)return;div.innerHTML='';var toShow=filter?logs.filter(function(l){return l.type===filter;}):logs;if(!toShow.length){div.innerHTML='<div style="padding:16px;text-align:center;color:#bbb;font-size:12px">Chua co log</div>';return;}toShow.forEach(function(l){var row=document.createElement('div');row.className='log-entry';row.innerHTML='<span class="log-time">'+l.ts+'</span><span class="log-module '+l.type+'">'+l.module+'</span><span class="log-action">'+l.action+'</span>';div.appendChild(row);});}
+function filterLog(val){renderLogs(val||null);}
+function toggleSched(){var s=document.getElementById('schedOpts');if(s)s.style.display=document.getElementById('schedToggle').checked?'block':'none';}
+function addIgnore(){var key=prompt('Nhap Registry Key hoac Path can bo qua:');if(!key||!key.trim())return;var tbody=document.getElementById('ignoreTbody');var now=new Date();var d=pad(now.getDate())+'/'+pad(now.getMonth()+1)+'/'+now.getFullYear();var tr=document.createElement('tr');tr.innerHTML='<td><input type="checkbox" style="accent-color:#2471a3"></td><td style="font-family:Consolas;font-size:11px">'+key.trim()+'</td><td style="color:#999">'+d+'</td><td><span class="tag gray">user</span></td>';tbody.appendChild(tr);}
+function checkAllIgnore(cb){document.querySelectorAll('#ignoreTbody input[type=checkbox]').forEach(function(c){c.checked=cb.checked;});}
+function delIgnore(){var removed=0;document.querySelectorAll('#ignoreTbody tr').forEach(function(tr){if(tr.querySelector('input[type=checkbox]').checked){tr.remove();removed++;}});document.getElementById('ignoreAll').checked=false;if(!removed)alert('Chua chon dong nao de xoa!');}
+addLog('sys','System','frm_cleanup started - ThanhCode93 v1.0.0');
+addLog('reg','Registry Cleaner','Background scan completed - 47 issues found');
+addLog('tmp','Temp Files','Background scan completed - 622 MB found');
+</script>
+</body>
+</html>
