@@ -22,6 +22,8 @@ internal static class TabFileLockFinder
             Dock = DockStyle.Fill,
             PlaceholderText = Strings.T("Dán đường dẫn file/thư mục hoặc bấm Chọn...", "Paste a file/folder path or click Browse..."),
             ForeColor = Theme.TitleText,
+            FillColor = Theme.CardBg,
+            BorderColor = Theme.CardBorder,
         };
         var btnBrowseFile = Button(Strings.T("📄 Chọn file", "📄 Pick File"));
         var btnBrowseFolder = Button(Strings.T("📁 Chọn thư mục", "📁 Pick Folder"));

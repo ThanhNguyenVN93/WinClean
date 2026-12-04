@@ -32,6 +32,8 @@ internal static class TabLargeFiles
             PlaceholderText = Strings.T("Chưa chọn thư mục...", "No folder selected..."),
             Text = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             ForeColor = Theme.TitleText,
+            FillColor = Theme.CardBg,
+            BorderColor = Theme.CardBorder,
         };
         var btnBrowse = Button(Strings.T("📁 Chọn thư mục", "📁 Choose Folder"));
         var cmbSize = new Guna2ComboBox

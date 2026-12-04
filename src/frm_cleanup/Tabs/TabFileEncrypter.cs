@@ -51,6 +51,8 @@ internal static class TabFileEncrypter
             PasswordChar = '●',
             PlaceholderText = Strings.T("Mật khẩu...", "Password..."),
             ForeColor = Theme.TitleText,
+            FillColor = Theme.CardBg,
+            BorderColor = Theme.CardBorder,
         };
         var txtPasswordConfirm = new Guna2TextBox
         {
@@ -58,6 +60,8 @@ internal static class TabFileEncrypter
             PasswordChar = '●',
             PlaceholderText = Strings.T("Nhập lại mật khẩu...", "Confirm password..."),
             ForeColor = Theme.TitleText,
+            FillColor = Theme.CardBg,
+            BorderColor = Theme.CardBorder,
         };
         var chkShowPassword = new CheckBox { Text = Strings.T("Hiện mật khẩu", "Show password"), AutoSize = true, Font = Theme.FontSmall, ForeColor = Theme.TitleText, Margin = new Padding(8, 6, 0, 0) };
         chkShowPassword.CheckedChanged += (_, _) =>

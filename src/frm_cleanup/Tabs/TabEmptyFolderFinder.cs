@@ -37,6 +37,8 @@ internal static class TabEmptyFolderFinder
             Dock = DockStyle.Fill,
             PlaceholderText = Strings.T("Dán đường dẫn thư mục hoặc bấm Chọn...", "Paste a folder path or click Browse..."),
             ForeColor = Theme.TitleText,
+            FillColor = Theme.CardBg,
+            BorderColor = Theme.CardBorder,
         };
         var btnBrowse = Button(Strings.T("📁 Chọn thư mục", "📁 Pick Folder"));
         var pathBar = new Panel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(0, 0, 0, 8) };

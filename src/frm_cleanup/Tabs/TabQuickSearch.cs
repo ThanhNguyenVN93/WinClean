@@ -37,6 +37,8 @@ internal static class TabQuickSearch
             Dock = DockStyle.Fill,
             PlaceholderText = Strings.T("Nhập tên file/thư mục cần tìm...", "Type a file/folder name to search..."),
             ForeColor = Theme.TitleText,
+            FillColor = Theme.CardBg,
+            BorderColor = Theme.CardBorder,
         };
         var btnSearch = Button(Strings.T("🔍 Tìm", "🔍 Search"), ButtonKind.Primary);
         var btnStop = Button(Strings.T("⛔ Dừng", "⛔ Stop"), ButtonKind.Danger, enabled: false);

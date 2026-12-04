@@ -43,7 +43,7 @@ internal static class TabFileSplitter
         // ===== Khu vực chia file =====
         var lblSplitTitle = new Label { Dock = DockStyle.Top, Text = Strings.T("✂️ Chia file", "✂️ Split a file"), Font = Theme.FontBase, ForeColor = Theme.TitleText, AutoSize = false, Height = 24 };
 
-        var txtSplitFile = new Guna2TextBox { Dock = DockStyle.Fill, ReadOnly = true, PlaceholderText = Strings.T("Chưa chọn file...", "No file selected..."), ForeColor = Theme.TitleText };
+        var txtSplitFile = new Guna2TextBox { Dock = DockStyle.Fill, ReadOnly = true, PlaceholderText = Strings.T("Chưa chọn file...", "No file selected..."), ForeColor = Theme.TitleText, FillColor = Theme.CardBg, BorderColor = Theme.CardBorder };
         var btnPickSplitFile = Button(Strings.T("📄 Chọn file", "📄 Pick File"));
         var splitFileBar = new Panel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(0, 0, 0, 6) };
         btnPickSplitFile.Dock = DockStyle.Right;
@@ -77,7 +77,7 @@ internal static class TabFileSplitter
         // ===== Khu vực ghép file =====
         var lblMergeTitle = new Label { Dock = DockStyle.Top, Text = Strings.T("🧩 Ghép file", "🧩 Merge parts"), Font = Theme.FontBase, ForeColor = Theme.TitleText, AutoSize = false, Height = 24, Margin = new Padding(0, 8, 0, 0) };
 
-        var txtManifest = new Guna2TextBox { Dock = DockStyle.Fill, ReadOnly = true, PlaceholderText = Strings.T($"Chưa chọn file manifest ({FileSplitterService.ManifestExtension})...", $"No manifest file selected ({FileSplitterService.ManifestExtension})..."), ForeColor = Theme.TitleText };
+        var txtManifest = new Guna2TextBox { Dock = DockStyle.Fill, ReadOnly = true, PlaceholderText = Strings.T($"Chưa chọn file manifest ({FileSplitterService.ManifestExtension})...", $"No manifest file selected ({FileSplitterService.ManifestExtension})..."), ForeColor = Theme.TitleText, FillColor = Theme.CardBg, BorderColor = Theme.CardBorder };
         var btnPickManifest = Button(Strings.T("📄 Chọn manifest", "📄 Pick Manifest"));
         var manifestBar = new Panel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(0, 0, 0, 6) };
         btnPickManifest.Dock = DockStyle.Right;

@@ -378,6 +378,9 @@ internal static class TabHostsManager
             Width = 320,
             PlaceholderText = Strings.T("🔎 Tìm theo tên rule...", "🔎 Search by rule name..."),
             Font = Theme.FontSmall,
+            ForeColor = Theme.TitleText,
+            FillColor = Theme.CardBg,
+            BorderColor = Theme.CardBorder,
         };
         var searchBar = new FlowLayoutPanel
         {

@@ -190,6 +190,8 @@ internal static class TabFileUndelete
         {
             Dock = DockStyle.Fill,
             ForeColor = Theme.TitleText,
+            FillColor = Theme.CardBg,
+            BorderColor = Theme.CardBorder,
             PlaceholderText = Strings.T(@"Đường dẫn tương đối, vd: Users\Ten\Documents", @"Relative path, e.g. Users\Name\Documents"),
         };
         var btnBrowseVss = Button(Strings.T("📂 Liệt kê", "📂 List"));
@@ -317,7 +319,7 @@ internal static class TabFileUndelete
         var typesBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 4, 0, 8) };
         typesBar.Controls.AddRange(new Control[] { chkJpg, chkPng, chkPdf, chkZip });
 
-        var txtOutFolder = new Guna2TextBox { Dock = DockStyle.Fill, ReadOnly = true, ForeColor = Theme.TitleText, PlaceholderText = Strings.T("Chưa chọn thư mục lưu kết quả...", "No output folder selected...") };
+        var txtOutFolder = new Guna2TextBox { Dock = DockStyle.Fill, ReadOnly = true, ForeColor = Theme.TitleText, FillColor = Theme.CardBg, BorderColor = Theme.CardBorder, PlaceholderText = Strings.T("Chưa chọn thư mục lưu kết quả...", "No output folder selected...") };
         var btnPickOutFolder = Button(Strings.T("📁 Chọn thư mục lưu", "📁 Pick Output Folder"));
         var outFolderBar = new Panel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(0, 0, 0, 8) };
         btnPickOutFolder.Dock = DockStyle.Right;

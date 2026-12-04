@@ -21,6 +21,8 @@ internal static class TabUninstaller
             Dock = DockStyle.Fill,
             PlaceholderText = Strings.T("Tìm theo tên ứng dụng...", "Search by app name..."),
             ForeColor = Theme.TitleText,
+            FillColor = Theme.CardBg,
+            BorderColor = Theme.CardBorder,
         };
         var btnRefresh = Button(Strings.T("🔄 Làm mới", "🔄 Refresh"));
 

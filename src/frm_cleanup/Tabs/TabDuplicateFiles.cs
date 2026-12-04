@@ -29,6 +29,8 @@ internal static class TabDuplicateFiles
                 ? System.IO.Path.Combine(up, "Downloads")
                 : "",
             ForeColor = Theme.TitleText,
+            FillColor = Theme.CardBg,
+            BorderColor = Theme.CardBorder,
         };
         var btnBrowse = Button(Strings.T("📁 Chọn thư mục", "📁 Choose Folder"));
         var btnScan = Button(Strings.T("🔍 Quét trùng lặp", "🔍 Scan Duplicates"), ButtonKind.Primary);

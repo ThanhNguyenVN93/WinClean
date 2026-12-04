@@ -34,6 +34,8 @@ internal static class TabProcessManager
             Dock = DockStyle.Fill,
             PlaceholderText = Strings.T("Tìm theo tên tiến trình...", "Filter by process name..."),
             ForeColor = Theme.TitleText,
+            FillColor = Theme.CardBg,
+            BorderColor = Theme.CardBorder,
         };
         var btnRefresh = Button(Strings.T("🔄 Làm mới", "🔄 Refresh"), ButtonKind.Primary);
         var btnKill = Button(Strings.T("⛔ Kết thúc tiến trình", "⛔ End Process"), ButtonKind.Danger, enabled: false);
