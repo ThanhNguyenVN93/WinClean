@@ -156,6 +156,7 @@ public partial class MainForm : Form
         BackColor = Theme.MainBg;
 
         InitTrayIcon();
+        Shown += async (_, _) => await CheckForUpdatesSilentAsync();
         RebuildLayout();
 
         TabRegistry.IssueCountChanged += OnRegistryIssueCountChanged;
@@ -300,6 +301,18 @@ public partial class MainForm : Form
                 }
             }
         }, token);
+    }
+
+    private async Task CheckForUpdatesSilentAsync()
+    {
+        try
+        {
+            await Task.Delay(3000);
+            var release = await Core.UpdateService.CheckForUpdateAsync();
+            if (release != null && !IsDisposed)
+                await CheckForUpdatesInteractiveAsync();
+        }
+        catch { }
     }
 
     private async Task CheckForUpdatesInteractiveAsync()
@@ -477,6 +490,7 @@ public partial class MainForm : Form
         _trayIcon.Visible = false;
         _trayIcon.Dispose();
         InitTrayIcon();
+        Shown += async (_, _) => await CheckForUpdatesSilentAsync();
         RebuildLayout();
         SwitchTab(_currentTab);
     }
