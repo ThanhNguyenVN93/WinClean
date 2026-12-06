@@ -20,7 +20,7 @@ jobs:
     runs-on: windows-latest
     defaults:
       run:
-        working-directory: WinCleanPortable
+        working-directory: src/frm_cleanup
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -59,31 +59,33 @@ jobs:
           Write-Host "Next version: $ver ($tag)"
 
       - name: Restore
-        run: dotnet restore WinCleanPortable.sln
+        run: dotnet restore
 
       - name: Build (Release)
-        run: dotnet build WinCleanPortable.sln -c Release --no-restore
+        run: dotnet build -c Release --no-restore
 
-      - name: Publish WinClean.Hub (win-x64 single-file)
+      - name: Publish self-contained single-file (x64 & x86)
         shell: pwsh
         run: |
           $ver = "${{ steps.version.outputs.version }}"
-          dotnet publish src/WinClean.Hub/WinClean.Hub.csproj `
-            -c Release `
-            -r win-x64 `
-            --self-contained true `
-            -p:PublishSingleFile=true `
-            -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:Version=$ver `
-            -p:AssemblyVersion="$ver.0" `
-            -p:FileVersion="$ver.0" `
-            -o publish-x64
+          $versionArgs = @("-p:Version=$ver", "-p:AssemblyVersion=$ver.0", "-p:FileVersion=$ver.0")
+          dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true @versionArgs -o publish-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet publish -c Release -r win-x86 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true @versionArgs -o publish-x86
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload build artifact (win-x64)
         uses: actions/upload-artifact@v4
         with:
           name: WinClean-win-x64
-          path: WinCleanPortable/publish-x64/
+          path: src/frm_cleanup/publish-x64/WinClean.exe
+          if-no-files-found: error
+
+      - name: Upload build artifact (win-x86)
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinClean-win-x86
+          path: src/frm_cleanup/publish-x86/WinClean.exe
           if-no-files-found: error
 
       - name: Zip and SHA256 for release
@@ -92,15 +94,17 @@ jobs:
         run: |
           $tag = "${{ steps.version.outputs.tag }}"
           $zip64 = "WinClean-$tag-win-x64.zip"
-          Compress-Archive -Path publish-x64/* -DestinationPath $zip64 -Force
+          $zip86 = "WinClean-$tag-win-x86.zip"
+          Compress-Archive -Path publish-x64/WinClean.exe -DestinationPath $zip64 -Force
+          Compress-Archive -Path publish-x86/WinClean.exe -DestinationPath $zip86 -Force
           $hash64 = (Get-FileHash $zip64 -Algorithm SHA256).Hash.ToLowerInvariant()
-          $exe = Get-ChildItem -Path publish-x64 -Filter *.exe | Select-Object -First 1
-          $lines = @("$hash64  $zip64")
-          if ($exe) {
-            $hashExe = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            $lines += "$hashExe  $($exe.Name)"
-          }
-          [System.IO.File]::WriteAllLines((Join-Path $PWD "SHA256SUMS.txt"), $lines, [System.Text.Encoding]::ASCII)
+          $hash86 = (Get-FileHash $zip86 -Algorithm SHA256).Hash.ToLowerInvariant()
+          $hashExe64 = (Get-FileHash publish-x64/WinClean.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllLines((Join-Path $PWD "SHA256SUMS.txt"), @(
+            "$hash64  $zip64",
+            "$hash86  $zip86",
+            "$hashExe64  WinClean.exe"
+          ), [System.Text.Encoding]::ASCII)
 
       - name: Create GitHub Release
         if: github.event_name != 'pull_request'
@@ -109,9 +113,10 @@ jobs:
           tag_name: ${{ steps.version.outputs.tag }}
           name: WinClean ${{ steps.version.outputs.tag }}
           files: |
-            WinCleanPortable/WinClean-${{ steps.version.outputs.tag }}-win-x64.zip
-            WinCleanPortable/publish-x64/*.exe
-            WinCleanPortable/SHA256SUMS.txt
+            src/frm_cleanup/WinClean-${{ steps.version.outputs.tag }}-win-x64.zip
+            src/frm_cleanup/WinClean-${{ steps.version.outputs.tag }}-win-x86.zip
+            src/frm_cleanup/publish-x64/WinClean.exe
+            src/frm_cleanup/SHA256SUMS.txt
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
