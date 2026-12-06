@@ -29,10 +29,22 @@ public static class ContextMenuCleanerService
         (@"*\shellex\ContextMenuHandlers", "file", false),
         (@"Directory\shell", "folder", true),
         (@"Directory\shellex\ContextMenuHandlers", "folder", false),
+        (@"Folder\shell", "folder", true),
+        (@"Folder\shellex\ContextMenuHandlers", "folder", false),
         (@"Directory\Background\shell", "desktop", true),
         (@"Directory\Background\shellex\ContextMenuHandlers", "desktop", false),
+        (@"DesktopBackground\Shell", "desktop_bg", true),
+        (@"DesktopBackground\shellex\ContextMenuHandlers", "desktop_bg", false),
+        (@"Drive\shell", "drive", true),
         (@"Drive\shellex\ContextMenuHandlers", "drive", false),
+        (@"AllFilesystemObjects\shell", "allobjects", true),
         (@"AllFilesystemObjects\shellex\ContextMenuHandlers", "allobjects", false),
+        (@"lnkfile\shell", "shortcut", true),
+        (@"lnkfile\shellex\ContextMenuHandlers", "shortcut", false),
+        (@"exefile\shell", "exe", true),
+        (@"exefile\shellex\ContextMenuHandlers", "exe", false),
+        (@"InternetShortcut\shell", "url", true),
+        (@"InternetShortcut\shellex\ContextMenuHandlers", "url", false),
     };
 
     private static string ScopeDisplay(string key) => key switch
@@ -40,8 +52,12 @@ public static class ContextMenuCleanerService
         "file" => Strings.T("Tệp tin", "File"),
         "folder" => Strings.T("Thư mục", "Folder"),
         "desktop" => Strings.T("Nền thư mục (Desktop)", "Folder background (Desktop)"),
+        "desktop_bg" => Strings.T("Nền Desktop", "Desktop background"),
         "drive" => Strings.T("Ổ đĩa", "Drive"),
         "allobjects" => Strings.T("Mọi đối tượng", "All objects"),
+        "shortcut" => Strings.T("Lối tắt (.lnk)", "Shortcut (.lnk)"),
+        "exe" => Strings.T("Tệp thực thi (.exe)", "Executable (.exe)"),
+        "url" => Strings.T("Lối tắt web (.url)", "Web shortcut (.url)"),
         _ => key
     };
 
@@ -123,18 +139,68 @@ public static class ContextMenuCleanerService
             catch { }
         }
 
+        ScanPackagedComModernMenus(cr, result);
+
         return result
             .OrderBy(e => e.Scope, StringComparer.OrdinalIgnoreCase)
             .ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
 
+    private static void ScanPackagedComModernMenus(RegistryKey cr, List<ContextMenuEntry> result)
+    {
+        try
+        {
+            using var pkgRoot = cr.OpenSubKey(@"PackagedCom\Package", false);
+            if (pkgRoot == null) return;
+
+            using var blockedKey = Registry.LocalMachine.OpenSubKey(
+                @"SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked", false);
+
+            foreach (var pkgName in pkgRoot.GetSubKeyNames())
+            {
+                try
+                {
+                    using var classRoot = pkgRoot.OpenSubKey($@"{pkgName}\Class", false);
+                    if (classRoot == null) continue;
+
+                    foreach (var clsid in classRoot.GetSubKeyNames())
+                    {
+                        if (!Guid.TryParse(clsid, out _)) continue;
+                        if (blockedKey?.GetValue(clsid) != null) continue;
+
+                        using var clsidKey = classRoot.OpenSubKey(clsid, false);
+                        string dllPath = clsidKey?.GetValue("DllPath")?.ToString() ?? "";
+                        string shortName = pkgName.Split('_')[0];
+
+                        result.Add(new ContextMenuEntry
+                        {
+                            Name = shortName,
+                            Scope = Strings.T("Menu mới (Win 11)", "Modern Menu (Win 11)"),
+                            RegPath = $@"HKCR\PackagedCom\Package\{pkgName}\Class\{clsid}",
+                            Target = string.IsNullOrEmpty(dllPath) ? pkgName : dllPath,
+                            IsHandler = true,
+                            IsSystem = IsSystemEntry(dllPath, shortName) ||
+                                       pkgName.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase) ||
+                                       pkgName.StartsWith("Windows.", StringComparison.OrdinalIgnoreCase)
+                        });
+                    }
+                }
+                catch { }
+            }
+        }
+        catch { }
+    }
+
     private static readonly string WindowsDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
 
     /// <summary>Mục của Windows: DLL nằm trong thư mục Windows, hoặc tên hiển thị dạng @file,-id (tài nguyên hệ thống, không có DLL riêng).</summary>
-    private static bool IsSystemEntry(string target, string display) =>
-        (!string.IsNullOrWhiteSpace(target) && target.StartsWith(WindowsDir, StringComparison.OrdinalIgnoreCase))
-        || display.StartsWith("@", StringComparison.Ordinal);
+    private static bool IsSystemEntry(string target, string display)
+    {
+        if (!string.IsNullOrWhiteSpace(target))
+            return target.TrimStart('"').StartsWith(WindowsDir, StringComparison.OrdinalIgnoreCase);
+        return display.StartsWith("@", StringComparison.Ordinal);
+    }
 
     private const string ScanMenuName = "WinCleanScanFolder";
     private static readonly string[] ScanMenuBasePaths =
@@ -172,7 +238,7 @@ public static class ContextMenuCleanerService
                     using var key = Registry.CurrentUser.CreateSubKey(keyPath, true);
                     if (key == null) return false;
 
-                    key.SetValue("", Strings.T("🧩 Quét trùng lặp với WinClean", "🧩 Scan duplicates with WinClean"));
+                    key.SetValue("", Strings.T("Quét trùng lặp với WinClean", "Scan duplicates with WinClean"));
                     key.SetValue("Icon", $"\"{exePath}\",0");
 
                     using var cmdKey = key.CreateSubKey("command", true);
@@ -231,12 +297,52 @@ public static class ContextMenuCleanerService
                     using var key = Registry.CurrentUser.CreateSubKey(keyPath, true);
                     if (key == null) return false;
 
-                    key.SetValue("", Strings.T("🧹 Mở WinClean", "🧹 Open WinClean"));
+                    key.SetValue("MUIVerb", "WinClean");
                     key.SetValue("Icon", $"\"{exePath}\",0");
+                    key.SetValue("SubCommands", "");
 
-                    using var cmdKey = key.CreateSubKey("command", true);
-                    if (cmdKey == null) return false;
-                    cmdKey.SetValue("", $"\"{exePath}\"");
+                    (string id, string label, string arg)[] items = basePath switch
+                    {
+                        @"Software\Classes\*\shell" => new[]
+                        {
+                            ("01_shred", Strings.T("Xóa vĩnh viễn (Shredder)", "Shred File Permanently"), "--shred-file"),
+                            ("02_encrypt", Strings.T("Mã hóa / Giải mã file", "Encrypt / Decrypt File"), "--encrypt-file"),
+                            ("03_unlock", Strings.T("Kiểm tra khóa file", "Find File Lock"), "--unlock-file"),
+                            ("04_split", Strings.T("Chia nhỏ / Ghép file", "Split / Merge File"), "--split-file"),
+                            ("05_compress", Strings.T("Nén bằng WinClean (7-Zip)", "Compress with WinClean (7-Zip)"), "--compress"),
+                            ("06_extract", Strings.T("Giải nén bằng WinClean (7-Zip)", "Extract with WinClean (7-Zip)"), "--extract"),
+                        },
+                        @"Software\Classes\Drive\shell" => new[]
+                        {
+                            ("01_analyze", Strings.T("Phân tích dung lượng ổ đĩa", "Analyze Drive Space"), "--analyze-folder"),
+                            ("02_chkdsk", Strings.T("Kiểm tra lỗi ổ đĩa (CHKDSK)", "Check Disk (CHKDSK)"), "--check-disk"),
+                            ("03_defrag", Strings.T("Tối ưu / Chống phân mảnh", "Optimize / Defragment"), "--defrag-drive"),
+                            ("04_undelete", Strings.T("Khôi phục file đã xóa", "Recover Deleted Files"), "--undelete-drive"),
+                        },
+                        _ => new[]
+                        {
+                            ("01_analyze", Strings.T("Phân tích dung lượng", "Analyze Folder Space"), "--analyze-folder"),
+                            ("02_duplicates", Strings.T("Quét file trùng lặp", "Scan Duplicate Files"), "--scan-folder"),
+                            ("03_empty", Strings.T("Tìm thư mục rỗng", "Find Empty Folders"), "--empty-folders"),
+                            ("04_large", Strings.T("Tìm file dung lượng lớn", "Find Large Files"), "--large-files"),
+                            ("05_unlock", Strings.T("Kiểm tra khóa thư mục", "Find Folder Lock"), "--unlock-file"),
+                            ("06_shred", Strings.T("Phá hủy thư mục (Shredder)", "Shred Folder Permanently"), "--shred-file"),
+                            ("07_compress", Strings.T("Nén thư mục (7-Zip)", "Compress Folder (7-Zip)"), "--compress"),
+                        }
+                    };
+
+                    string targetArg = basePath.Contains("Background") ? "%V" : "%1";
+                    using var shellKey = key.CreateSubKey("shell", true);
+                    if (shellKey == null) return false;
+                    foreach (var (id, label, arg) in items)
+                    {
+                        using var itemKey = shellKey.CreateSubKey(id, true);
+                        if (itemKey == null) continue;
+                        itemKey.SetValue("", label);
+                        itemKey.SetValue("Icon", $"\"{exePath}\",0");
+                        using var cmdKey = itemKey.CreateSubKey("command", true);
+                        cmdKey?.SetValue("", $"\"{exePath}\" {arg} \"{targetArg}\"");
+                    }
                 }
                 else
                 {
@@ -272,6 +378,19 @@ public static class ContextMenuCleanerService
                     backupPath = candidate;
             }
 
+            if (entry.RegPath.StartsWith(@"HKCR\PackagedCom\Package\", StringComparison.OrdinalIgnoreCase))
+            {
+                int lastSlash = entry.RegPath.LastIndexOf('\\');
+                string clsid = lastSlash >= 0 ? entry.RegPath[(lastSlash + 1)..] : "";
+                if (Guid.TryParse(clsid, out _))
+                {
+                    using var blocked = Registry.LocalMachine.CreateSubKey(
+                        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked", true);
+                    blocked?.SetValue(clsid, $"Blocked by WinClean ({entry.Name})", RegistryValueKind.String);
+                }
+                return backupPath;
+            }
+
             int firstSep = entry.RegPath.IndexOf('\\');
             string relativePath = entry.RegPath[(firstSep + 1)..];
             using var cr = Registry.ClassesRoot;
@@ -283,5 +402,73 @@ public static class ContextMenuCleanerService
         {
             return backupPath;
         }
+    }
+
+    public static (int Grouped, int Failed) GroupIntoSubmenu(IReadOnlyList<ContextMenuEntry> entries, string submenuName)
+    {
+        if (entries.Count == 0 || string.IsNullOrWhiteSpace(submenuName))
+            return (0, 0);
+
+        string safeKeyName = new string(submenuName.Trim().Where(c => char.IsLetterOrDigit(c) || c == '_' || c == '-').ToArray());
+        if (string.IsNullOrEmpty(safeKeyName))
+            safeKeyName = "WinCleanGroup";
+
+        int grouped = 0;
+        int failed = 0;
+        using var cr = Registry.ClassesRoot;
+
+        foreach (var entry in entries)
+        {
+            if (entry.IsHandler || entry.IsSystem || !entry.RegPath.StartsWith(@"HKCR\", StringComparison.OrdinalIgnoreCase))
+            {
+                failed++;
+                continue;
+            }
+
+            try
+            {
+                string relativePath = entry.RegPath[5..]; // strip "HKCR\"
+                int lastSlash = relativePath.LastIndexOf('\\');
+                if (lastSlash <= 0) { failed++; continue; }
+
+                string parentShellPath = relativePath[..lastSlash];
+                string itemKeyName = relativePath[(lastSlash + 1)..];
+
+                using var srcKey = cr.OpenSubKey(relativePath, false);
+                if (srcKey == null) { failed++; continue; }
+
+                string? iconVal = srcKey.GetValue("Icon")?.ToString();
+                using var cmdSrc = srcKey.OpenSubKey("command", false);
+                string? cmdVal = cmdSrc?.GetValue("")?.ToString();
+                if (string.IsNullOrWhiteSpace(cmdVal)) { failed++; continue; }
+
+                using var groupKey = cr.CreateSubKey($@"{parentShellPath}\{safeKeyName}", true);
+                if (groupKey == null) { failed++; continue; }
+
+                if (groupKey.GetValue("MUIVerb") == null)
+                    groupKey.SetValue("MUIVerb", submenuName.Trim(), RegistryValueKind.String);
+                if (groupKey.GetValue("SubCommands") == null)
+                    groupKey.SetValue("SubCommands", "", RegistryValueKind.String);
+                if (groupKey.GetValue("Icon") == null && !string.IsNullOrWhiteSpace(iconVal))
+                    groupKey.SetValue("Icon", iconVal, RegistryValueKind.String);
+
+                using var subItemKey = cr.CreateSubKey($@"{parentShellPath}\{safeKeyName}\shell\{itemKeyName}", true);
+                subItemKey?.SetValue("", entry.Name, RegistryValueKind.String);
+                if (!string.IsNullOrWhiteSpace(iconVal))
+                    subItemKey?.SetValue("Icon", iconVal, RegistryValueKind.String);
+
+                using var subCmdKey = cr.CreateSubKey($@"{parentShellPath}\{safeKeyName}\shell\{itemKeyName}\command", true);
+                subCmdKey?.SetValue("", cmdVal, RegistryValueKind.String);
+
+                BackupAndDelete(entry);
+                grouped++;
+            }
+            catch
+            {
+                failed++;
+            }
+        }
+
+        return (grouped, failed);
     }
 }

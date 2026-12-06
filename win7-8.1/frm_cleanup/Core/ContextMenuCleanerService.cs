@@ -29,10 +29,22 @@ public static class ContextMenuCleanerService
         (@"*\shellex\ContextMenuHandlers", "file", false),
         (@"Directory\shell", "folder", true),
         (@"Directory\shellex\ContextMenuHandlers", "folder", false),
+        (@"Folder\shell", "folder", true),
+        (@"Folder\shellex\ContextMenuHandlers", "folder", false),
         (@"Directory\Background\shell", "desktop", true),
         (@"Directory\Background\shellex\ContextMenuHandlers", "desktop", false),
+        (@"DesktopBackground\Shell", "desktop_bg", true),
+        (@"DesktopBackground\shellex\ContextMenuHandlers", "desktop_bg", false),
+        (@"Drive\shell", "drive", true),
         (@"Drive\shellex\ContextMenuHandlers", "drive", false),
+        (@"AllFilesystemObjects\shell", "allobjects", true),
         (@"AllFilesystemObjects\shellex\ContextMenuHandlers", "allobjects", false),
+        (@"lnkfile\shell", "shortcut", true),
+        (@"lnkfile\shellex\ContextMenuHandlers", "shortcut", false),
+        (@"exefile\shell", "exe", true),
+        (@"exefile\shellex\ContextMenuHandlers", "exe", false),
+        (@"InternetShortcut\shell", "url", true),
+        (@"InternetShortcut\shellex\ContextMenuHandlers", "url", false),
     };
 
     private static string ScopeDisplay(string key) => key switch
@@ -40,8 +52,12 @@ public static class ContextMenuCleanerService
         "file" => Strings.T("Tệp tin", "File"),
         "folder" => Strings.T("Thư mục", "Folder"),
         "desktop" => Strings.T("Nền thư mục (Desktop)", "Folder background (Desktop)"),
+        "desktop_bg" => Strings.T("Nền Desktop", "Desktop background"),
         "drive" => Strings.T("Ổ đĩa", "Drive"),
         "allobjects" => Strings.T("Mọi đối tượng", "All objects"),
+        "shortcut" => Strings.T("Lối tắt (.lnk)", "Shortcut (.lnk)"),
+        "exe" => Strings.T("Tệp thực thi (.exe)", "Executable (.exe)"),
+        "url" => Strings.T("Lối tắt web (.url)", "Web shortcut (.url)"),
         _ => key
     };
 
