@@ -243,7 +243,9 @@ internal static class TabDiskAnalyzer
             var bounds = new RectangleF(2, 2, treemapPanel.Width - 4, treemapPanel.Height - 4);
             if (isPieMode)
             {
-                DrawPieChart(e.Graphics, currentNode.Children, bounds, ColorFor, FormatSize);
+                currentLayout.Clear();
+                var pieItems = DrawPieChart(e.Graphics, currentNode.Children, bounds, ColorFor, FormatSize, hovered?.Node);
+                currentLayout.AddRange(pieItems);
                 return;
             }
             currentLayout = isBarMode
@@ -520,12 +522,19 @@ internal static class TabDiskAnalyzer
         return root;
     }
 
-    private static void DrawPieChart(Graphics g, List<DiskNode> children, RectangleF bounds, Func<DiskNode, int, Color> colorFor, Func<long, string> formatSize)
+    private static List<(DiskNode Node, RectangleF Rect)> DrawPieChart(
+        Graphics g,
+        List<DiskNode> children,
+        RectangleF bounds,
+        Func<DiskNode, int, Color> colorFor,
+        Func<long, string> formatSize,
+        DiskNode? hoveredNode)
     {
+        var hitAreas = new List<(DiskNode Node, RectangleF Rect)>();
         long total = children.Sum(c => c.SizeBytes);
-        if (total <= 0) return;
+        if (total <= 0) return hitAreas;
 
-        float diameter = Math.Max(40f, Math.Min(bounds.Width * 0.55f, bounds.Height - 24f));
+        float diameter = Math.Max(40f, Math.Min(bounds.Width * 0.48f, bounds.Height - 24f));
         float pieX = bounds.X + 16f;
         float pieY = bounds.Y + (bounds.Height - diameter) / 2f;
         var pieRect = new RectangleF(pieX, pieY, diameter, diameter);
@@ -536,6 +545,7 @@ internal static class TabDiskAnalyzer
 
         float startAngle = -90f;
         using var borderPen = new Pen(Theme.MainBg, 1.5f);
+        using var hoverPen = new Pen(Color.White, 2.5f);
 
         for (int i = 0; i < topItems.Count; i++)
         {
@@ -543,9 +553,10 @@ internal static class TabDiskAnalyzer
             float sweep = (float)((double)item.SizeBytes / total * 360.0);
             if (sweep < 0.2f) continue;
 
-            using var brush = new SolidBrush(colorFor(item, i));
+            bool isHover = hoveredNode == item;
+            using var brush = new SolidBrush(isHover ? ControlPaint.Light(colorFor(item, i), 0.2f) : colorFor(item, i));
             g.FillPie(brush, pieRect, startAngle, sweep);
-            g.DrawPie(borderPen, pieRect, startAngle, sweep);
+            g.DrawPie(isHover ? hoverPen : borderPen, pieRect, startAngle, sweep);
             startAngle += sweep;
         }
 
@@ -560,33 +571,45 @@ internal static class TabDiskAnalyzer
             }
         }
 
-        // Legend on the right
-        float legendX = pieX + diameter + 24f;
+        // Legend on the right (clickable & hoverable)
+        float legendX = pieX + diameter + 20f;
         float legendY = bounds.Y + 16f;
         float legendW = Math.Max(80f, bounds.Right - legendX - 8f);
         using var font = new Font("Segoe UI", 9f);
         using var textBrush = new SolidBrush(Theme.TitleText);
+        using var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
 
         for (int i = 0; i < topItems.Count; i++)
         {
-            if (legendY + 20f > bounds.Bottom) break;
+            if (legendY + 22f > bounds.Bottom) break;
             var item = topItems[i];
+            var rowRect = new RectangleF(legendX - 4f, legendY - 2f, legendW, 20f);
+            hitAreas.Add((item, rowRect));
+
+            if (hoveredNode == item)
+            {
+                using var hoverBg = new SolidBrush(Color.FromArgb(40, Color.White));
+                g.FillRectangle(hoverBg, rowRect);
+            }
+
             double pct = (double)item.SizeBytes / total * 100.0;
             using var swatch = new SolidBrush(colorFor(item, i));
             g.FillRectangle(swatch, legendX, legendY + 3f, 12f, 12f);
             string label = $"{item.Name} — {formatSize(item.SizeBytes)} ({pct:F1}%)";
-            g.DrawString(label, font, textBrush, new RectangleF(legendX + 18f, legendY, legendW - 18f, 18f));
+            g.DrawString(label, font, textBrush, new RectangleF(legendX + 18f, legendY, legendW - 22f, 18f), sf);
             legendY += 22f;
         }
 
-        if (otherSum > 0 && legendY + 20f <= bounds.Bottom)
+        if (otherSum > 0 && legendY + 22f <= bounds.Bottom)
         {
             double pct = (double)otherSum / total * 100.0;
             using var swatch = new SolidBrush(Color.FromArgb(90, 100, 115));
             g.FillRectangle(swatch, legendX, legendY + 3f, 12f, 12f);
             string label = $"{Strings.T("Khác", "Other")} — {formatSize(otherSum)} ({pct:F1}%)";
-            g.DrawString(label, font, textBrush, new RectangleF(legendX + 18f, legendY, legendW - 18f, 18f));
+            g.DrawString(label, font, textBrush, new RectangleF(legendX + 18f, legendY, legendW - 22f, 18f), sf);
         }
+
+        return hitAreas;
     }
 
     private sealed class DoubleBufferedPanel : Panel
