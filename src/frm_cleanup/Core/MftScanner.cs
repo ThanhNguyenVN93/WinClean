@@ -103,6 +103,200 @@ internal static class MftScanner
 
     public sealed record MftEntry(ulong Id, ulong ParentId, string Name, bool IsDirectory);
 
+    public sealed class MftNode
+    {
+        public string Name { get; init; } = "";
+        public string FullPath { get; init; } = "";
+        public bool IsDirectory { get; init; }
+        public long Size { get; set; }
+        public List<MftNode> Children { get; } = new();
+    }
+
+    public static bool TryScanDriveTree(string rootPath, CancellationToken token, out MftNode? rootNode)
+    {
+        rootNode = null;
+        if (string.IsNullOrWhiteSpace(rootPath))
+            return false;
+
+        var normalizedRoot = Path.GetFullPath(rootPath).TrimEnd('\\');
+        if (normalizedRoot.Length != 2 || normalizedRoot[1] != ':')
+            return false;
+
+        var driveLetter = char.ToUpperInvariant(normalizedRoot[0]);
+        var driveInfo = new DriveInfo(driveLetter.ToString());
+        if (!driveInfo.IsReady || !string.Equals(driveInfo.DriveFormat, "NTFS", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        using var volHandle = CreateFileW(
+            $@"\\.\{driveLetter}:",
+            GENERIC_READ,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            IntPtr.Zero,
+            OPEN_EXISTING,
+            0,
+            IntPtr.Zero);
+
+        if (volHandle.IsInvalid)
+            return false;
+
+        long maxUsn = long.MaxValue;
+        if (DeviceIoControl(volHandle, FSCTL_QUERY_USN_JOURNAL, IntPtr.Zero, 0, out var journal, Marshal.SizeOf<USN_JOURNAL_DATA_V0>(), out _, IntPtr.Zero))
+        {
+            maxUsn = journal.NextUsn;
+        }
+
+        var entries = new Dictionary<ulong, MftEntry>(65536);
+        const int bufferSize = 64 * 1024;
+        var buffer = Marshal.AllocHGlobal(bufferSize);
+        try
+        {
+            var med = new MFT_ENUM_DATA_V0
+            {
+                StartFileReferenceNumber = 0,
+                LowUsn = 0,
+                HighUsn = maxUsn
+            };
+
+            while (DeviceIoControl(volHandle, FSCTL_ENUM_USN_DATA, ref med, Marshal.SizeOf<MFT_ENUM_DATA_V0>(), buffer, bufferSize, out int bytesReturned, IntPtr.Zero))
+            {
+                token.ThrowIfCancellationRequested();
+                if (bytesReturned <= 8) break;
+
+                med.StartFileReferenceNumber = (ulong)Marshal.ReadInt64(buffer, 0);
+                int offset = 8;
+
+                while (offset < bytesReturned)
+                {
+                    int recordLen = Marshal.ReadInt32(buffer, offset);
+                    if (recordLen <= 0) break;
+
+                    ulong fileRef = (ulong)Marshal.ReadInt64(buffer, offset + 8);
+                    ulong parentRef = (ulong)Marshal.ReadInt64(buffer, offset + 16);
+                    uint attrs = (uint)Marshal.ReadInt32(buffer, offset + 52);
+                    ushort nameLen = (ushort)Marshal.ReadInt16(buffer, offset + 56);
+                    ushort nameOffset = (ushort)Marshal.ReadInt16(buffer, offset + 58);
+
+                    string name = Marshal.PtrToStringUni(buffer + offset + nameOffset, nameLen / 2) ?? "";
+                    bool isDir = (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0;
+
+                    entries[fileRef] = new MftEntry(fileRef, parentRef, name, isDir);
+                    offset += recordLen;
+                }
+            }
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+
+        if (entries.Count == 0)
+            return false;
+
+        const ulong MFT_INDEX_MASK = 0x0000FFFFFFFFFFFF;
+        ulong rootId = entries.Values
+            .FirstOrDefault(e => (e.ParentId & MFT_INDEX_MASK) == 5)?.ParentId ?? 0;
+        if (rootId == 0)
+        {
+            rootId = entries.Values.FirstOrDefault(e => !entries.ContainsKey(e.ParentId))?.ParentId ?? 0x0005000000000005;
+        }
+
+        var fileIds = new List<ulong>(entries.Count);
+        foreach (var e in entries.Values)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!e.IsDirectory && (e.Id & MFT_INDEX_MASK) >= 24)
+                fileIds.Add(e.Id);
+        }
+
+        var fileSizes = new System.Collections.Concurrent.ConcurrentDictionary<ulong, long>();
+        var parallelOptions = new ParallelOptions
+        {
+            CancellationToken = token,
+            MaxDegreeOfParallelism = Environment.ProcessorCount
+        };
+
+        Parallel.ForEach(fileIds, parallelOptions, fileId =>
+        {
+            var fid = new FILE_ID_DESCRIPTOR
+            {
+                dwSize = (uint)Marshal.SizeOf<FILE_ID_DESCRIPTOR>(),
+                Type = 0,
+                FileId = (long)fileId
+            };
+
+            using var fh = OpenFileById(volHandle, ref fid, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, IntPtr.Zero, FILE_FLAG_BACKUP_SEMANTICS);
+            if (!fh.IsInvalid && GetFileInformationByHandleEx(fh, 1, out var info, Marshal.SizeOf<FILE_STANDARD_INFO>()))
+            {
+                fileSizes[fileId] = info.EndOfFile;
+            }
+        });
+
+        var rootPrefix = $"{driveLetter}:\\";
+        rootNode = new MftNode
+        {
+            Name = rootPrefix,
+            FullPath = rootPrefix,
+            IsDirectory = true
+        };
+
+        var nodes = new Dictionary<ulong, MftNode>(entries.Count)
+        {
+            [rootId] = rootNode
+        };
+
+        // Create nodes for all valid entries
+        foreach (var e in entries.Values)
+        {
+            if ((e.Id & MFT_INDEX_MASK) < 24 || e.Id == rootId) continue;
+            if (e.ParentId == rootId && e.Name.StartsWith('$')) continue;
+
+            nodes[e.Id] = new MftNode
+            {
+                Name = e.Name,
+                FullPath = e.Name, // resolved below
+                IsDirectory = e.IsDirectory,
+                Size = e.IsDirectory ? 0 : fileSizes.GetValueOrDefault(e.Id)
+            };
+        }
+
+        // Link children to parents
+        foreach (var e in entries.Values)
+        {
+            if (!nodes.TryGetValue(e.Id, out var node) || e.Id == rootId) continue;
+            if (nodes.TryGetValue(e.ParentId, out var parent))
+            {
+                parent.Children.Add(node);
+            }
+        }
+
+        // Compute folder sizes & full paths bottom-up / top-down
+        static long ComputeSizesAndPaths(MftNode node, string currentPath)
+        {
+            long total = node.IsDirectory ? 0 : node.Size;
+            foreach (var child in node.Children)
+            {
+                var childPath = Path.Combine(currentPath, child.Name);
+                var updated = new MftNode
+                {
+                    Name = child.Name,
+                    FullPath = childPath,
+                    IsDirectory = child.IsDirectory,
+                    Size = child.Size
+                };
+                if (child.Children.Count > 0)
+                    updated.Children.AddRange(child.Children);
+
+                total += ComputeSizesAndPaths(updated, childPath);
+                child.Size = updated.Size;
+            }
+            node.Size = total;
+            return total;
+        }
+
+        ComputeSizesAndPaths(rootNode, rootPrefix);
+        return true;
+    }
+
     public static bool TryScanDrive(string rootPath, CancellationToken token, out List<(string Name, string FullPath, bool IsDirectory, long Size)> topLevelItems)
     {
         topLevelItems = new();
