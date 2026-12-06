@@ -335,12 +335,7 @@ public partial class MainForm : Form
                 return;
             }
 
-            var confirm = MessageBox.Show(
-                Strings.T(
-                    $"Đã có phiên bản mới {release.TagName} (hiện tại: v{Core.UpdateService.CurrentVersion}).\nTải về, kiểm tra SHA-256 và cập nhật ngay?",
-                    $"A new version {release.TagName} is available (current: v{Core.UpdateService.CurrentVersion}).\nDownload, verify SHA-256, and update now?"),
-                Strings.T("Kiểm tra cập nhật", "Check for Updates"), MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-            if (confirm != DialogResult.Yes) return;
+            if (!ShowWhatsNewDialog(release)) return;
 
             string stagedExe;
             BusyIndicator.Show();
@@ -364,6 +359,106 @@ public partial class MainForm : Form
         {
             _checkingForUpdate = false;
         }
+    }
+
+    private bool ShowWhatsNewDialog(Core.ReleaseInfo release)
+    {
+        using var dlg = new Form
+        {
+            Text = Strings.T($"Có bản cập nhật mới — {release.TagName}", $"Update Available — {release.TagName}"),
+            Size = new Size(520, 380),
+            StartPosition = FormStartPosition.CenterParent,
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            MaximizeBox = false,
+            MinimizeBox = false,
+            BackColor = Theme.MainBg,
+            ForeColor = Theme.TitleText,
+            Font = new Font("Segoe UI", 9.5f)
+        };
+
+        var lblHeader = new Label
+        {
+            Text = Strings.T(
+                $"WinClean {release.TagName} đã sẵn sàng! (Hiện tại: v{Core.UpdateService.CurrentVersion})",
+                $"WinClean {release.TagName} is available! (Current: v{Core.UpdateService.CurrentVersion})"),
+            Font = new Font("Segoe UI", 11f, FontStyle.Bold),
+            ForeColor = Theme.AccentBlue,
+            AutoSize = false,
+            Dock = DockStyle.Top,
+            Height = 36,
+            Padding = new Padding(14, 10, 14, 0)
+        };
+
+        var lblSub = new Label
+        {
+            Text = Strings.T("Có gì mới trong phiên bản này (What's New):", "What's new in this version:"),
+            ForeColor = Color.Silver,
+            AutoSize = false,
+            Dock = DockStyle.Top,
+            Height = 24,
+            Padding = new Padding(14, 2, 14, 0)
+        };
+
+        var notes = Strings.T(
+            $"• Phiên bản mới {release.TagName} đã sẵn sàng.{Environment.NewLine}• Tải về trực tiếp từ GitHub Releases và kiểm tra toàn vẹn SHA-256 trước khi cập nhật.",
+            $"• New version {release.TagName} is ready.{Environment.NewLine}• Downloads directly from GitHub Releases and verifies SHA-256 integrity before updating.");
+
+        var txtNotes = new TextBox
+        {
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Vertical,
+            BorderStyle = BorderStyle.FixedSingle,
+            BackColor = Theme.CardBg,
+            ForeColor = Theme.TitleText,
+            Font = new Font("Segoe UI", 9.5f),
+            Text = notes,
+            Dock = DockStyle.Fill
+        };
+
+        var pnlNotes = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14, 6, 14, 10) };
+        pnlNotes.Controls.Add(txtNotes);
+
+        var pnlButtons = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 48,
+            FlowDirection = FlowDirection.RightToLeft,
+            Padding = new Padding(14, 6, 14, 10)
+        };
+
+        var btnLater = new Button
+        {
+            Text = Strings.T("Để sau", "Later"),
+            DialogResult = DialogResult.Cancel,
+            Width = 96,
+            Height = 30,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Theme.CardBg,
+            ForeColor = Theme.TitleText
+        };
+        var btnUpdate = new Button
+        {
+            Text = Strings.T("Cập nhật ngay", "Update Now"),
+            DialogResult = DialogResult.OK,
+            Width = 128,
+            Height = 30,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Theme.AccentBlue,
+            ForeColor = Color.White
+        };
+
+        pnlButtons.Controls.Add(btnLater);
+        pnlButtons.Controls.Add(btnUpdate);
+
+        dlg.Controls.Add(pnlNotes);
+        dlg.Controls.Add(lblSub);
+        dlg.Controls.Add(lblHeader);
+        dlg.Controls.Add(pnlButtons);
+        dlg.AcceptButton = btnUpdate;
+        dlg.CancelButton = btnLater;
+
+        return dlg.ShowDialog(this) == DialogResult.OK;
     }
 
     private void RestoreFromTray()
