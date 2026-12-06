@@ -307,10 +307,22 @@ public partial class MainForm : Form
     {
         try
         {
-            await Task.Delay(3000);
-            var release = await Core.UpdateService.CheckForUpdateAsync();
-            if (release != null && !IsDisposed)
-                await CheckForUpdatesInteractiveAsync();
+            await Task.Delay(5000);
+            while (!IsDisposed)
+            {
+                try
+                {
+                    var release = await Core.UpdateService.CheckForUpdateAsync();
+                    if (release != null && !IsDisposed)
+                    {
+                        await CheckForUpdatesInteractiveAsync();
+                        break;
+                    }
+                }
+                catch { }
+
+                await Task.Delay(TimeSpan.FromMinutes(30));
+            }
         }
         catch { }
     }
