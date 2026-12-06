@@ -212,6 +212,12 @@ public partial class MainForm : Form
         quickOpenMenu.DropDownItems.Add(_tabMeta["clipboardhistory"].Icon + " " + _tabMeta["clipboardhistory"].Title, null, (_, _) => { RestoreFromTray(); SwitchTab("clipboardhistory"); });
         trayMenu.Items.Add(quickOpenMenu);
 
+        trayMenu.Items.Add(Strings.T("🔄 Kiểm tra cập nhật", "🔄 Check for Updates"), null, async (_, _) =>
+        {
+            RestoreFromTray();
+            await CheckForUpdatesInteractiveAsync();
+        });
+
         trayMenu.Items.Add(new ToolStripSeparator());
 
         trayMenu.Items.Add(Strings.T("🧠 Giải phóng RAM ngay", "🧠 Optimize RAM Now"), null, async (_, _) =>
