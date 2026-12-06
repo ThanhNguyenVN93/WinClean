@@ -67,6 +67,7 @@ internal static class TabDiskAnalyzer
         };
         cmbView.Items.Add(Strings.T("🗺 Treemap", "🗺 Treemap"));
         cmbView.Items.Add(Strings.T("▤ Danh sách cột", "▤ Bar list"));
+        cmbView.Items.Add(Strings.T("🥧 Biểu đồ tròn", "🥧 Pie chart"));
         cmbView.SelectedIndex = 0;
         cmbView.ItemsAppearance.BackColor = Theme.CardBg;
         cmbView.ItemsAppearance.ForeColor = Theme.TitleText;
@@ -238,7 +239,13 @@ internal static class TabDiskAnalyzer
             if (currentNode is null || currentNode.Children.Count == 0) return;
 
             bool isBarMode = cmbView.SelectedIndex == 1;
+            bool isPieMode = cmbView.SelectedIndex == 2;
             var bounds = new RectangleF(2, 2, treemapPanel.Width - 4, treemapPanel.Height - 4);
+            if (isPieMode)
+            {
+                DrawPieChart(e.Graphics, currentNode.Children, bounds, ColorFor, FormatSize);
+                return;
+            }
             currentLayout = isBarMode
                 ? BarLayout(currentNode.Children, bounds)
                 : TreemapLayout.Layout(currentNode.Children, bounds);
@@ -511,6 +518,75 @@ internal static class TabDiskAnalyzer
 
         UiHelpers.StackTop(root, topBar, lblBreadcrumb, body);
         return root;
+    }
+
+    private static void DrawPieChart(Graphics g, List<DiskNode> children, RectangleF bounds, Func<DiskNode, int, Color> colorFor, Func<long, string> formatSize)
+    {
+        long total = children.Sum(c => c.SizeBytes);
+        if (total <= 0) return;
+
+        float diameter = Math.Max(40f, Math.Min(bounds.Width * 0.55f, bounds.Height - 24f));
+        float pieX = bounds.X + 16f;
+        float pieY = bounds.Y + (bounds.Height - diameter) / 2f;
+        var pieRect = new RectangleF(pieX, pieY, diameter, diameter);
+
+        var topItems = children.Take(10).ToList();
+        long topSum = topItems.Sum(c => c.SizeBytes);
+        long otherSum = Math.Max(0, total - topSum);
+
+        float startAngle = -90f;
+        using var borderPen = new Pen(Theme.MainBg, 1.5f);
+
+        for (int i = 0; i < topItems.Count; i++)
+        {
+            var item = topItems[i];
+            float sweep = (float)((double)item.SizeBytes / total * 360.0);
+            if (sweep < 0.2f) continue;
+
+            using var brush = new SolidBrush(colorFor(item, i));
+            g.FillPie(brush, pieRect, startAngle, sweep);
+            g.DrawPie(borderPen, pieRect, startAngle, sweep);
+            startAngle += sweep;
+        }
+
+        if (otherSum > 0)
+        {
+            float sweep = 360f - (startAngle + 90f);
+            if (sweep > 0.2f)
+            {
+                using var otherBrush = new SolidBrush(Color.FromArgb(90, 100, 115));
+                g.FillPie(otherBrush, pieRect, startAngle, sweep);
+                g.DrawPie(borderPen, pieRect, startAngle, sweep);
+            }
+        }
+
+        // Legend on the right
+        float legendX = pieX + diameter + 24f;
+        float legendY = bounds.Y + 16f;
+        float legendW = Math.Max(80f, bounds.Right - legendX - 8f);
+        using var font = new Font("Segoe UI", 9f);
+        using var textBrush = new SolidBrush(Theme.TitleText);
+
+        for (int i = 0; i < topItems.Count; i++)
+        {
+            if (legendY + 20f > bounds.Bottom) break;
+            var item = topItems[i];
+            double pct = (double)item.SizeBytes / total * 100.0;
+            using var swatch = new SolidBrush(colorFor(item, i));
+            g.FillRectangle(swatch, legendX, legendY + 3f, 12f, 12f);
+            string label = $"{item.Name} — {formatSize(item.SizeBytes)} ({pct:F1}%)";
+            g.DrawString(label, font, textBrush, new RectangleF(legendX + 18f, legendY, legendW - 18f, 18f));
+            legendY += 22f;
+        }
+
+        if (otherSum > 0 && legendY + 20f <= bounds.Bottom)
+        {
+            double pct = (double)otherSum / total * 100.0;
+            using var swatch = new SolidBrush(Color.FromArgb(90, 100, 115));
+            g.FillRectangle(swatch, legendX, legendY + 3f, 12f, 12f);
+            string label = $"{Strings.T("Khác", "Other")} — {formatSize(otherSum)} ({pct:F1}%)";
+            g.DrawString(label, font, textBrush, new RectangleF(legendX + 18f, legendY, legendW - 18f, 18f));
+        }
     }
 
     private sealed class DoubleBufferedPanel : Panel
