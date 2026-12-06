@@ -16,9 +16,9 @@ internal static class TabFontManager
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
         var fonts = new List<FontEntry>();
 
-        var btnScan = Button(Strings.T("🔍 Quét font", "🔍 Scan Fonts"), ButtonKind.Primary);
-        var btnRemove = Button(Strings.T("🗑 Xóa font trùng lặp đã chọn", "🗑 Remove Selected Duplicates"), ButtonKind.Danger);
-        var btnOpenFolder = Button(Strings.T("📂 Mở thư mục Fonts", "📂 Open Fonts Folder"));
+        var btnScan = Button(Strings.T("• Quét font", "• Scan Fonts"), ButtonKind.Primary);
+        var btnRemove = Button(Strings.T("✕ Xóa font trùng lặp đã chọn", "✕ Remove Selected Duplicates"), ButtonKind.Danger);
+        var btnOpenFolder = Button(Strings.T("■ Mở thư mục Fonts", "■ Open Fonts Folder"));
         var chkDuplicatesOnly = CheckBox(Strings.T("Chỉ hiện font trùng lặp", "Show duplicates only"), false);
 
         var toolbar = new FlowLayoutPanel
@@ -77,10 +77,10 @@ internal static class TabFontManager
         }
 
         string StatusLabel(FontEntry f) => f.IsProtected
-            ? Strings.T("🔒 Bảo vệ", "🔒 Protected")
+            ? Strings.T("■ Bảo vệ", "■ Protected")
             : f.IsDuplicate
-                ? Strings.T("🟡 Trùng lặp", "🟡 Duplicate")
-                : Strings.T("✅ Đang dùng", "✅ In use");
+                ? Strings.T("• Trùng lặp", "• Duplicate")
+                : Strings.T("✓ Đang dùng", "✓ In use");
 
         void PopulateGrid()
         {

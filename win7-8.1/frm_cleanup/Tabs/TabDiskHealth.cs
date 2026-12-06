@@ -39,7 +39,7 @@ internal static class TabDiskHealth
         var advancedPanel = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 8) };
         advancedPanel.Controls.Add(chkAdvanced);
 
-        var btnRefresh = Button(Strings.T("🔄 Quét lại", "🔄 Rescan"), ButtonKind.Primary);
+        var btnRefresh = Button(Strings.T("↻ Quét lại", "↻ Rescan"), ButtonKind.Primary);
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 8) };
         toolbar.Controls.Add(btnRefresh);
 

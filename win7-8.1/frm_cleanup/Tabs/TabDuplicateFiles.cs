@@ -32,8 +32,8 @@ internal static class TabDuplicateFiles
             FillColor = Theme.CardBg,
             BorderColor = Theme.CardBorder,
         };
-        var btnBrowse = Button(Strings.T("📁 Chọn thư mục", "📁 Choose Folder"));
-        var btnScan = Button(Strings.T("🔍 Quét trùng lặp", "🔍 Scan Duplicates"), ButtonKind.Primary);
+        var btnBrowse = Button(Strings.T("■ Chọn thư mục", "■ Choose Folder"));
+        var btnScan = Button(Strings.T("• Quét trùng lặp", "• Scan Duplicates"), ButtonKind.Primary);
 
         var folderBar = new Panel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(0, 0, 0, 8) };
         btnBrowse.Dock = DockStyle.Right;
@@ -42,8 +42,8 @@ internal static class TabDuplicateFiles
         folderBar.Controls.Add(spacerTextBtn);
         folderBar.Controls.Add(btnBrowse);
 
-        var btnDelete = Button(Strings.T("🗑 Xóa mục đã chọn", "🗑 Delete Selected"), ButtonKind.Danger);
-        var btnOpenFolder = Button(Strings.T("📂 Mở vị trí file", "📂 Open File Location"));
+        var btnDelete = Button(Strings.T("✕ Xóa mục đã chọn", "✕ Delete Selected"), ButtonKind.Danger);
+        var btnOpenFolder = Button(Strings.T("■ Mở vị trí file", "■ Open File Location"));
 
         var toolbar = new FlowLayoutPanel
         {

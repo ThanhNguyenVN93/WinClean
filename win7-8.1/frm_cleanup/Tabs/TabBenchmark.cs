@@ -50,7 +50,7 @@ internal static class TabBenchmark
 
         var lblTopRam = new Label
         {
-            Text = Strings.T("🏆 Tiến trình đang chiếm nhiều RAM nhất", "🏆 Top RAM-hungry processes"),
+            Text = Strings.T("• Tiến trình đang chiếm nhiều RAM nhất", "• Top RAM-hungry processes"),
             Font = Theme.FontSmall,
             ForeColor = Theme.TitleText,
             Dock = DockStyle.Top,
@@ -77,7 +77,7 @@ internal static class TabBenchmark
         gridRam.DataError += (_, e) => e.ThrowException = false;
 
         var btnCloseProcess = Button(Strings.T("⛔ Đóng tiến trình đã chọn", "⛔ Close Selected"), ButtonKind.Danger, enabled: false);
-        var btnRefreshRam = Button(Strings.T("🔄 Làm mới", "🔄 Refresh"));
+        var btnRefreshRam = Button(Strings.T("↻ Làm mới", "↻ Refresh"));
         var ramToolbar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 40, AutoSize = false, Padding = new Padding(0, 0, 0, 6) };
         ramToolbar.Controls.AddRange(new Control[] { btnRefreshRam, btnCloseProcess });
 
@@ -113,7 +113,7 @@ internal static class TabBenchmark
             gridRam.Rows.Clear();
             foreach (var p in MemoryOptimizerService.GetTopProcessesByMemory(10))
             {
-                string note = p.IsProtected ? Strings.T("🔒 Tiến trình hệ thống", "🔒 System process") : "";
+                string note = p.IsProtected ? Strings.T("■ Tiến trình hệ thống", "■ System process") : "";
                 int idx = gridRam.Rows.Add(p.ProcessName, FormatMb(p.WorkingSetMb), note);
                 gridRam.Rows[idx].Tag = p;
             }

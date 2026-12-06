@@ -26,8 +26,8 @@ internal static class TabDefrag
         contentHost.Controls.Add(pageRegistry);
         contentHost.Controls.Add(pageDisk);
 
-        var btnTabDisk = Button(Strings.T("💿 Chống phân mảnh ổ đĩa", "💿 Disk Defrag"), ButtonKind.Primary);
-        var btnTabRegistry = Button(Strings.T("⚠️ Nén Registry", "⚠️ Registry Compact"));
+        var btnTabDisk = Button(Strings.T("● Chống phân mảnh ổ đĩa", "● Disk Defrag"), ButtonKind.Primary);
+        var btnTabRegistry = Button(Strings.T("! Nén Registry", "! Registry Compact"));
         var subNav = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 0, 0, 8) };
         subNav.Controls.AddRange(new Control[] { btnTabDisk, btnTabRegistry });
 
@@ -84,8 +84,8 @@ internal static class TabDefrag
         var topBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 0, 0, 4) };
         topBar.Controls.AddRange(new Control[] { cmbDrive, lblMediaType });
 
-        var btnAnalyze = Button(Strings.T("🔍 Phân tích", "🔍 Analyze"));
-        var btnOptimize = Button(Strings.T("▶️ Tối ưu hoá ngay", "▶️ Optimize Now"), ButtonKind.Primary);
+        var btnAnalyze = Button(Strings.T("• Phân tích", "• Analyze"));
+        var btnOptimize = Button(Strings.T("▶ Tối ưu hoá ngay", "▶ Optimize Now"), ButtonKind.Primary);
         var actionBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 0, 0, 8) };
         actionBar.Controls.AddRange(new Control[] { btnAnalyze, btnOptimize });
 
@@ -121,8 +121,8 @@ internal static class TabDefrag
             if (page.IsDisposed) return;
             lblMediaType.Text = mediaType switch
             {
-                DriveMediaType.Ssd => Strings.T("💽 SSD - sẽ chỉ chạy TRIM (ReTrim), không defrag kiểu cũ", "💽 SSD - will only run TRIM (ReTrim), no legacy defrag"),
-                DriveMediaType.Hdd => Strings.T("💿 HDD - sẽ chạy defrag thật sự (sắp xếp lại dữ liệu)", "💿 HDD - will run real defrag (rearranging data)"),
+                DriveMediaType.Ssd => Strings.T("• SSD - sẽ chỉ chạy TRIM (ReTrim), không defrag kiểu cũ", "• SSD - will only run TRIM (ReTrim), no legacy defrag"),
+                DriveMediaType.Hdd => Strings.T("● HDD - sẽ chạy defrag thật sự (sắp xếp lại dữ liệu)", "● HDD - will run real defrag (rearranging data)"),
                 _ => Strings.T("❔ Không xác định được loại ổ đĩa - mặc định chạy chế độ HDD", "❔ Could not determine drive type - defaulting to HDD mode"),
             };
         }
@@ -197,8 +197,8 @@ internal static class TabDefrag
             ForeColor = Theme.Danger,
             AutoEllipsis = true,
             Text = Strings.T(
-                "⚠️ NGUY HIỂM: nén sai registry có thể khiến Windows không khởi động được. Tool KHÔNG sửa gì ngay lập tức - chỉ tạo bản nén mới và lên lịch thay thế vào lần khởi động kế tiếp (lúc hive chưa được nạp vào RAM). Luôn tạo điểm khôi phục hệ thống trước khi tiếp tục.",
-                "⚠️ DANGEROUS: compacting the registry incorrectly can make Windows unbootable. This tool does NOT change anything immediately - it only prepares a compacted copy and schedules replacement at next boot (before the hive is loaded into RAM). Always create a system restore point before proceeding."),
+                "! NGUY HIỂM: nén sai registry có thể khiến Windows không khởi động được. Tool KHÔNG sửa gì ngay lập tức - chỉ tạo bản nén mới và lên lịch thay thế vào lần khởi động kế tiếp (lúc hive chưa được nạp vào RAM). Luôn tạo điểm khôi phục hệ thống trước khi tiếp tục.",
+                "! DANGEROUS: compacting the registry incorrectly can make Windows unbootable. This tool does NOT change anything immediately - it only prepares a compacted copy and schedules replacement at next boot (before the hive is loaded into RAM). Always create a system restore point before proceeding."),
         };
 
         var cmbHive = new Guna2ComboBox { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList, Height = 32, Margin = new Padding(0, 0, 0, 6) };
@@ -218,7 +218,7 @@ internal static class TabDefrag
         var chkConfirmRestorePoint = CheckBox(Strings.T("Đã tạo điểm khôi phục hệ thống (tab \"Điểm khôi phục\")", "I have created a system restore point (\"System Restore\" tab)"), false);
         var chkConfirmRestorePointRow = CheckBoxRow(chkConfirmRestorePoint);
 
-        var btnCreateRestorePoint = Button(Strings.T("🛡 Tạo điểm khôi phục ngay", "🛡 Create restore point now"));
+        var btnCreateRestorePoint = Button(Strings.T("◆ Tạo điểm khôi phục ngay", "◆ Create restore point now"));
         var btnSchedule = Button(Strings.T("⏰ Lên lịch nén (áp dụng sau khi khởi động lại)", "⏰ Schedule compaction (applies after restart)"), ButtonKind.Danger, enabled: false);
         var actionBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 4, 0, 8) };
         actionBar.Controls.AddRange(new Control[] { btnCreateRestorePoint, btnSchedule });
@@ -252,7 +252,7 @@ internal static class TabDefrag
         {
             int count = RegistryDefragService.GetPendingOperationsCount();
             lblPending.Text = count > 0
-                ? Strings.T($"ℹ️ Hiện có {count} thao tác đang chờ áp dụng lúc khởi động lại tiếp theo.", $"ℹ️ There are currently {count} operation(s) pending at the next restart.")
+                ? Strings.T($"i Hiện có {count} thao tác đang chờ áp dụng lúc khởi động lại tiếp theo.", $"i There are currently {count} operation(s) pending at the next restart.")
                 : "";
         }
         UpdatePendingLabel();

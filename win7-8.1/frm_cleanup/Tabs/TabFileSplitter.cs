@@ -41,10 +41,10 @@ internal static class TabFileSplitter
         root.Disposed += (_, _) => busyTimer.Dispose();
 
         // ===== Khu vực chia file =====
-        var lblSplitTitle = new Label { Dock = DockStyle.Top, Text = Strings.T("✂️ Chia file", "✂️ Split a file"), Font = Theme.FontBase, ForeColor = Theme.TitleText, AutoSize = false, Height = 24 };
+        var lblSplitTitle = new Label { Dock = DockStyle.Top, Text = Strings.T("✂ Chia file", "✂ Split a file"), Font = Theme.FontBase, ForeColor = Theme.TitleText, AutoSize = false, Height = 24 };
 
         var txtSplitFile = new Guna2TextBox { Dock = DockStyle.Fill, ReadOnly = true, PlaceholderText = Strings.T("Chưa chọn file...", "No file selected..."), ForeColor = Theme.TitleText };
-        var btnPickSplitFile = Button(Strings.T("📄 Chọn file", "📄 Pick File"));
+        var btnPickSplitFile = Button(Strings.T("■ Chọn file", "■ Pick File"));
         var splitFileBar = new Panel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(0, 0, 0, 6) };
         btnPickSplitFile.Dock = DockStyle.Right;
         splitFileBar.Controls.Add(txtSplitFile);
@@ -70,21 +70,21 @@ internal static class TabFileSplitter
             Strings.T("4000 MB / phần (FAT32)", "4000 MB / part (FAT32)"),
         });
         cmbChunkSize.SelectedIndex = 2;
-        var btnSplit = Button(Strings.T("✂️ Chia file", "✂️ Split File"), ButtonKind.Primary, enabled: false);
+        var btnSplit = Button(Strings.T("✂ Chia file", "✂ Split File"), ButtonKind.Primary, enabled: false);
         var splitBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 12) };
         splitBar.Controls.AddRange(new Control[] { cmbChunkSize, btnSplit });
 
         // ===== Khu vực ghép file =====
-        var lblMergeTitle = new Label { Dock = DockStyle.Top, Text = Strings.T("🧩 Ghép file", "🧩 Merge parts"), Font = Theme.FontBase, ForeColor = Theme.TitleText, AutoSize = false, Height = 24, Margin = new Padding(0, 8, 0, 0) };
+        var lblMergeTitle = new Label { Dock = DockStyle.Top, Text = Strings.T("• Ghép file", "• Merge parts"), Font = Theme.FontBase, ForeColor = Theme.TitleText, AutoSize = false, Height = 24, Margin = new Padding(0, 8, 0, 0) };
 
         var txtManifest = new Guna2TextBox { Dock = DockStyle.Fill, ReadOnly = true, PlaceholderText = Strings.T($"Chưa chọn file manifest ({FileSplitterService.ManifestExtension})...", $"No manifest file selected ({FileSplitterService.ManifestExtension})..."), ForeColor = Theme.TitleText };
-        var btnPickManifest = Button(Strings.T("📄 Chọn manifest", "📄 Pick Manifest"));
+        var btnPickManifest = Button(Strings.T("■ Chọn manifest", "■ Pick Manifest"));
         var manifestBar = new Panel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(0, 0, 0, 6) };
         btnPickManifest.Dock = DockStyle.Right;
         manifestBar.Controls.Add(txtManifest);
         manifestBar.Controls.Add(btnPickManifest);
 
-        var btnMerge = Button(Strings.T("🧩 Ghép lại", "🧩 Merge"), ButtonKind.Primary, enabled: false);
+        var btnMerge = Button(Strings.T("• Ghép lại", "• Merge"), ButtonKind.Primary, enabled: false);
         var mergeBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 12) };
         mergeBar.Controls.Add(btnMerge);
 

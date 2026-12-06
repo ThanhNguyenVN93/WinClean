@@ -18,11 +18,11 @@ internal static class TabServices
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
         var services = new List<ServiceInfoItem>();
 
-        var btnRefresh = Button(Strings.T("🔄 Làm mới", "🔄 Refresh"));
+        var btnRefresh = Button(Strings.T("↻ Làm mới", "↻ Refresh"));
         var btnStart = Button(Strings.T("▶ Chạy", "▶ Start"));
-        var btnStop = Button(Strings.T("🛑 Dừng", "🛑 Stop"));
-        var btnDisable = Button(Strings.T("🚫 Tắt hẳn", "🚫 Disable"), ButtonKind.Danger);
-        var btnManual = Button(Strings.T("🖐 Thủ công", "🖐 Manual"));
+        var btnStop = Button(Strings.T("• Dừng", "• Stop"));
+        var btnDisable = Button(Strings.T("• Tắt hẳn", "• Disable"), ButtonKind.Danger);
+        var btnManual = Button(Strings.T("• Thủ công", "• Manual"));
         var btnAuto = Button(Strings.T("⚙ Tự động", "⚙ Automatic"));
         var btnApplySafe = Button(Strings.T("✨ Áp dụng danh sách an toàn", "✨ Apply Safe List"), ButtonKind.Primary);
 
@@ -37,8 +37,8 @@ internal static class TabServices
         toolbar.Controls.AddRange(new Control[] { btnRefresh, btnStart, btnStop, btnManual, btnAuto, btnDisable, btnApplySafe });
 
         var lblStatus = SectionLabel(Strings.T(
-            "Quản lý Windows Services. Mục 🟢 An toàn có thể tắt để giảm tài nguyên nền; 🟡 Cẩn trọng chỉ tắt nếu hiểu rõ ảnh hưởng.",
-            "Manage Windows Services. 🟢 Safe items can be disabled to reduce background load; 🟡 Caution items affect real features."));
+            "Quản lý Windows Services. Mục • An toàn có thể tắt để giảm tài nguyên nền; • Cẩn trọng chỉ tắt nếu hiểu rõ ảnh hưởng.",
+            "Manage Windows Services. • Safe items can be disabled to reduce background load; • Caution items affect real features."));
 
         var grid = new DataGridView
         {
@@ -72,8 +72,8 @@ internal static class TabServices
 
         string RiskLabel(ServiceRisk r) => r switch
         {
-            ServiceRisk.Safe => Strings.T("🟢 An toàn", "🟢 Safe"),
-            ServiceRisk.Caution => Strings.T("🟡 Cẩn trọng", "🟡 Caution"),
+            ServiceRisk.Safe => Strings.T("• An toàn", "• Safe"),
+            ServiceRisk.Caution => Strings.T("• Cẩn trọng", "• Caution"),
             _ => Strings.T("⚪ Không rõ", "⚪ Unknown"),
         };
 

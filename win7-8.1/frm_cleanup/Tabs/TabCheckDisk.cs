@@ -48,7 +48,7 @@ internal static class TabCheckDisk
         optionsPanel.Controls.Add(chkFix);
         optionsPanel.Controls.Add(chkBadSectors);
 
-        var btnStart = Button(Strings.T("▶️ Bắt đầu kiểm tra", "▶️ Start Check"), ButtonKind.Primary);
+        var btnStart = Button(Strings.T("▶ Bắt đầu kiểm tra", "▶ Start Check"), ButtonKind.Primary);
         var btnStop = Button(Strings.T("⛔ Dừng", "⛔ Stop"), ButtonKind.Danger, enabled: false);
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 8) };
         toolbar.Controls.Add(btnStart);

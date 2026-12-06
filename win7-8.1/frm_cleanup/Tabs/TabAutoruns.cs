@@ -26,7 +26,7 @@ internal static class TabAutoruns
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
         var entries = new List<AutorunEntry>();
 
-        var btnScan = Button(Strings.T("🔍 Quét tất cả", "🔍 Scan All"), ButtonKind.Primary);
+        var btnScan = Button(Strings.T("• Quét tất cả", "• Scan All"), ButtonKind.Primary);
         var chkUnsignedOnly = CheckBox(Strings.T("Chỉ hiện mục chưa ký số", "Show unsigned items only"), false);
 
         var topToolbar = new FlowLayoutPanel
@@ -56,7 +56,7 @@ internal static class TabAutoruns
         var panes = new Dictionary<AutorunCategory, (Panel Pane, DataGridView Grid, Label Status)>();
         var subTabButtons = new Dictionary<AutorunCategory, Guna2Button>();
 
-        string SignedLabel(bool? signed) => signed switch { true => "✅", false => "❓", _ => "—" };
+        string SignedLabel(bool? signed) => signed switch { true => "✓", false => "❓", _ => "—" };
 
         void ShowCategory(AutorunCategory category)
         {
@@ -166,7 +166,7 @@ internal static class TabAutoruns
 
             if (canDisable)
             {
-                var btnDisable = Button(Strings.T("🚫 Tắt mục đã chọn", "🚫 Disable Selected"));
+                var btnDisable = Button(Strings.T("• Tắt mục đã chọn", "• Disable Selected"));
                 btnDisable.Click += async (_, _) =>
                 {
                     var sel = SelectedInPane();
@@ -204,7 +204,7 @@ internal static class TabAutoruns
 
             if (canDelete)
             {
-                var btnDelete = Button(Strings.T("🗑 Xóa mục đã chọn", "🗑 Delete Selected"), ButtonKind.Danger);
+                var btnDelete = Button(Strings.T("✕ Xóa mục đã chọn", "✕ Delete Selected"), ButtonKind.Danger);
                 btnDelete.Click += (_, _) =>
                 {
                     var sel = SelectedInPane();

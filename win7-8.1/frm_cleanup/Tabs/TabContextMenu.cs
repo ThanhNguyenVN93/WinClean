@@ -16,9 +16,9 @@ internal static class TabContextMenu
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
         var entries = new List<ContextMenuEntry>();
 
-        var btnScan = Button(Strings.T("🔍 Quét", "🔍 Scan"), ButtonKind.Primary);
-        var btnDelete = Button(Strings.T("🗑 Xóa mục đã chọn", "🗑 Delete Selected"), ButtonKind.Danger);
-        var btnOpenBackups = Button(Strings.T("📂 Mở thư mục sao lưu", "📂 Open Backups Folder"));
+        var btnScan = Button(Strings.T("• Quét", "• Scan"), ButtonKind.Primary);
+        var btnDelete = Button(Strings.T("✕ Xóa mục đã chọn", "✕ Delete Selected"), ButtonKind.Danger);
+        var btnOpenBackups = Button(Strings.T("■ Mở thư mục sao lưu", "■ Open Backups Folder"));
 
         var toolbar = new FlowLayoutPanel
         {

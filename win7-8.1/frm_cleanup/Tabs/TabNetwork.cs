@@ -15,12 +15,12 @@ internal static class TabNetwork
     {
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
 
-        var btnFlushDns = Button("🌐 Flush DNS", ButtonKind.Primary);
-        var btnResetWinsock = Button(Strings.T("🔌 Reset Winsock", "🔌 Reset Winsock"));
-        var btnResetTcpIp = Button(Strings.T("🧷 Reset TCP/IP", "🧷 Reset TCP/IP"));
-        var btnDnsCloudflare = Button(Strings.T("☁️ DNS Cloudflare", "☁️ Cloudflare DNS"));
-        var btnDnsGoogle = Button(Strings.T("🔎 DNS Google", "🔎 Google DNS"));
-        var btnDnsRestore = Button(Strings.T("↩️ Khôi phục DNS (DHCP)", "↩️ Restore DNS (DHCP)"));
+        var btnFlushDns = Button("● Flush DNS", ButtonKind.Primary);
+        var btnResetWinsock = Button(Strings.T("• Reset Winsock", "• Reset Winsock"));
+        var btnResetTcpIp = Button(Strings.T("• Reset TCP/IP", "• Reset TCP/IP"));
+        var btnDnsCloudflare = Button(Strings.T("☁ DNS Cloudflare", "☁ Cloudflare DNS"));
+        var btnDnsGoogle = Button(Strings.T("• DNS Google", "• Google DNS"));
+        var btnDnsRestore = Button(Strings.T("↩ Khôi phục DNS (DHCP)", "↩ Restore DNS (DHCP)"));
 
         var toolbar = new FlowLayoutPanel
         {

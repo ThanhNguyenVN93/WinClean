@@ -172,7 +172,7 @@ public static class ContextMenuCleanerService
                     using var key = Registry.CurrentUser.CreateSubKey(keyPath, true);
                     if (key == null) return false;
 
-                    key.SetValue("", Strings.T("🧩 Quét trùng lặp với WinClean", "🧩 Scan duplicates with WinClean"));
+                    key.SetValue("", Strings.T("• Quét trùng lặp với WinClean", "• Scan duplicates with WinClean"));
                     key.SetValue("Icon", $"\"{exePath}\",0");
 
                     using var cmdKey = key.CreateSubKey("command", true);
@@ -232,7 +232,7 @@ public static class ContextMenuCleanerService
                     using var key = Registry.CurrentUser.CreateSubKey(keyPath, true);
                     if (key == null) return false;
 
-                    key.SetValue("", Strings.T("🧹 Mở WinClean", "🧹 Open WinClean"));
+                    key.SetValue("", Strings.T("• Mở WinClean", "• Open WinClean"));
                     key.SetValue("Icon", $"\"{exePath}\",0");
 
                     using var cmdKey = key.CreateSubKey("command", true);

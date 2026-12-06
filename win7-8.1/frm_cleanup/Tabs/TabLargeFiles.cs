@@ -33,7 +33,7 @@ internal static class TabLargeFiles
             Text = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             ForeColor = Theme.TitleText,
         };
-        var btnBrowse = Button(Strings.T("📁 Chọn thư mục", "📁 Choose Folder"));
+        var btnBrowse = Button(Strings.T("■ Chọn thư mục", "■ Choose Folder"));
         var cmbSize = new Guna2ComboBox
         {
             DropDownStyle = ComboBoxStyle.DropDownList,
@@ -60,9 +60,9 @@ internal static class TabLargeFiles
         folderBar.Controls.Add(spacerComboBtn);
         folderBar.Controls.Add(btnBrowse);
 
-        var btnScan = Button(Strings.T("🔍 Quét file lớn", "🔍 Scan Large Files"), ButtonKind.Primary);
-        var btnDelete = Button(Strings.T("🗑 Xóa mục đã chọn", "🗑 Delete Selected"), ButtonKind.Danger);
-        var btnOpenFolder = Button(Strings.T("📂 Mở vị trí file", "📂 Open File Location"));
+        var btnScan = Button(Strings.T("• Quét file lớn", "• Scan Large Files"), ButtonKind.Primary);
+        var btnDelete = Button(Strings.T("✕ Xóa mục đã chọn", "✕ Delete Selected"), ButtonKind.Danger);
+        var btnOpenFolder = Button(Strings.T("■ Mở vị trí file", "■ Open File Location"));
 
         var toolbar = new FlowLayoutPanel
         {

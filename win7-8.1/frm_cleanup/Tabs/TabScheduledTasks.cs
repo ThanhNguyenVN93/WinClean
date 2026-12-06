@@ -16,9 +16,9 @@ internal static class TabScheduledTasks
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
         var tasks = new List<ScheduledTaskItem>();
 
-        var btnRefresh = Button(Strings.T("🔄 Làm mới", "🔄 Refresh"), ButtonKind.Primary);
-        var btnEnable = Button(Strings.T("✅ Bật", "✅ Enable"));
-        var btnDisable = Button(Strings.T("🚫 Tắt", "🚫 Disable"), ButtonKind.Danger);
+        var btnRefresh = Button(Strings.T("↻ Làm mới", "↻ Refresh"), ButtonKind.Primary);
+        var btnEnable = Button(Strings.T("✓ Bật", "✓ Enable"));
+        var btnDisable = Button(Strings.T("• Tắt", "• Disable"), ButtonKind.Danger);
         var btnRun = Button(Strings.T("▶ Chạy ngay", "▶ Run now"));
         var btnApplySafe = Button(Strings.T("✨ Tắt danh sách an toàn", "✨ Disable Safe List"), ButtonKind.Success);
 
@@ -33,8 +33,8 @@ internal static class TabScheduledTasks
         toolbar.Controls.AddRange(new Control[] { btnRefresh, btnEnable, btnDisable, btnRun, btnApplySafe });
 
         var lblStatus = SectionLabel(Strings.T(
-            "Quản lý Task Scheduler. 🟢 An toàn: task cập nhật/nền của ứng dụng bên thứ ba. 🔴 Hệ thống: không nên tắt.",
-            "Manage Task Scheduler. 🟢 Safe: third-party app update/background tasks. 🔴 System: do not disable."));
+            "Quản lý Task Scheduler. • An toàn: task cập nhật/nền của ứng dụng bên thứ ba. • Hệ thống: không nên tắt.",
+            "Manage Task Scheduler. • Safe: third-party app update/background tasks. • System: do not disable."));
 
         var grid = new DataGridView
         {
@@ -68,8 +68,8 @@ internal static class TabScheduledTasks
 
         string RiskLabel(TaskRisk r) => r switch
         {
-            TaskRisk.Safe => Strings.T("🟢 An toàn", "🟢 Safe"),
-            TaskRisk.Caution => Strings.T("🔴 Hệ thống", "🔴 System"),
+            TaskRisk.Safe => Strings.T("• An toàn", "• Safe"),
+            TaskRisk.Caution => Strings.T("• Hệ thống", "• System"),
             _ => Strings.T("⚪ Không rõ", "⚪ Unknown"),
         };
 

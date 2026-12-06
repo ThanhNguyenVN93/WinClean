@@ -29,9 +29,9 @@ internal static class TabSystemRestore
         };
 
         var btnCreate = Button(Strings.T("➕ Tạo điểm khôi phục", "➕ Create Restore Point"), ButtonKind.Primary);
-        var btnRefresh = Button(Strings.T("🔄 Làm mới danh sách", "🔄 Refresh List"));
-        var btnOpenWizard = Button(Strings.T("↩️ Mở trình khôi phục", "↩️ Open Restore Wizard"));
-        var btnOpenSettings = Button(Strings.T("⚙️ Cài đặt System Protection", "⚙️ Protection Settings"));
+        var btnRefresh = Button(Strings.T("↻ Làm mới danh sách", "↻ Refresh List"));
+        var btnOpenWizard = Button(Strings.T("↩ Mở trình khôi phục", "↩ Open Restore Wizard"));
+        var btnOpenSettings = Button(Strings.T("⚙ Cài đặt System Protection", "⚙ Protection Settings"));
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 8) };
         toolbar.Controls.AddRange(new Control[] { btnCreate, btnRefresh, btnOpenWizard, btnOpenSettings });
 
@@ -120,9 +120,9 @@ internal static class TabSystemRestore
             if (root.IsDisposed) return;
 
             lblProtection.Text = success
-                ? Strings.T("✅ Đã tự bật System Protection cho ổ hệ thống.", "✅ Automatically enabled System Protection for the system drive.")
-                : Strings.T($"⚠️ Không tự bật được System Protection ({message}). Bấm \"Cài đặt System Protection\" để bật thủ công.",
-                    $"⚠️ Could not enable System Protection automatically ({message}). Click \"Protection Settings\" to enable it manually.");
+                ? Strings.T("✓ Đã tự bật System Protection cho ổ hệ thống.", "✓ Automatically enabled System Protection for the system drive.")
+                : Strings.T($"! Không tự bật được System Protection ({message}). Bấm \"Cài đặt System Protection\" để bật thủ công.",
+                    $"! Could not enable System Protection automatically ({message}). Click \"Protection Settings\" to enable it manually.");
             lblProtection.ForeColor = success ? Theme.MutedText : Theme.Danger;
             AppDataService.WriteLog("SystemRestore", "AutoEnableProtection", message, success ? LogLevel.Info : LogLevel.Warning);
         }

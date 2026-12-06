@@ -24,8 +24,8 @@ internal static class TabFileEncrypter
         {
             Dock = DockStyle.Top,
             Text = Strings.T(
-                $"⚠️ CẢNH BÁO: File mã hoá sẽ có đuôi \"{FileEncrypterService.Extension}\" và file gốc sẽ bị xoá. QUÊN MẬT KHẨU = MẤT FILE VĨNH VIỄN, không ai khôi phục được, kể cả WinClean.",
-                $"⚠️ WARNING: Encrypted files get a \"{FileEncrypterService.Extension}\" extension and the original is deleted. FORGETTING THE PASSWORD = PERMANENT DATA LOSS — nobody, not even WinClean, can recover it."),
+                $"! CẢNH BÁO: File mã hoá sẽ có đuôi \"{FileEncrypterService.Extension}\" và file gốc sẽ bị xoá. QUÊN MẬT KHẨU = MẤT FILE VĨNH VIỄN, không ai khôi phục được, kể cả WinClean.",
+                $"! WARNING: Encrypted files get a \"{FileEncrypterService.Extension}\" extension and the original is deleted. FORGETTING THE PASSWORD = PERMANENT DATA LOSS — nobody, not even WinClean, can recover it."),
             Font = Theme.FontBase,
             ForeColor = Theme.Danger,
             AutoSize = false,
@@ -34,14 +34,14 @@ internal static class TabFileEncrypter
             Padding = new Padding(0, 4, 0, 8),
         };
 
-        var btnAddFile = Button(Strings.T("📄 Thêm file", "📄 Add File"));
-        var btnAddFolder = Button(Strings.T("📁 Thêm thư mục", "📁 Add Folder"));
+        var btnAddFile = Button(Strings.T("■ Thêm file", "■ Add File"));
+        var btnAddFolder = Button(Strings.T("■ Thêm thư mục", "■ Add Folder"));
         var btnRemoveSelected = Button(Strings.T("✖ Bỏ khỏi danh sách", "✖ Remove"));
         var addBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 8) };
         addBar.Controls.AddRange(new Control[] { btnAddFile, btnAddFolder, btnRemoveSelected });
 
-        var rdoEncrypt = new RadioButton { Text = Strings.T("🔒 Mã hoá", "🔒 Encrypt"), AutoSize = true, Checked = true, Font = Theme.FontSmall, ForeColor = Theme.TitleText, Margin = new Padding(0, 6, 16, 0) };
-        var rdoDecrypt = new RadioButton { Text = Strings.T("🔓 Giải mã", "🔓 Decrypt"), AutoSize = true, Font = Theme.FontSmall, ForeColor = Theme.TitleText, Margin = new Padding(0, 6, 0, 0) };
+        var rdoEncrypt = new RadioButton { Text = Strings.T("■ Mã hoá", "■ Encrypt"), AutoSize = true, Checked = true, Font = Theme.FontSmall, ForeColor = Theme.TitleText, Margin = new Padding(0, 6, 16, 0) };
+        var rdoDecrypt = new RadioButton { Text = Strings.T("■ Giải mã", "■ Decrypt"), AutoSize = true, Font = Theme.FontSmall, ForeColor = Theme.TitleText, Margin = new Padding(0, 6, 0, 0) };
         var modeBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 4) };
         modeBar.Controls.AddRange(new Control[] { rdoEncrypt, rdoDecrypt });
 
@@ -86,7 +86,7 @@ internal static class TabFileEncrypter
             Margin = new Padding(0, 6, 0, 0),
         };
 
-        var btnStart = Button(Strings.T("🔒 Bắt đầu", "🔒 Start"), ButtonKind.Danger, enabled: false);
+        var btnStart = Button(Strings.T("■ Bắt đầu", "■ Start"), ButtonKind.Danger, enabled: false);
         var btnStop = Button(Strings.T("⛔ Dừng", "⛔ Stop"), ButtonKind.Danger, enabled: false);
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 8) };
         toolbar.Controls.AddRange(new Control[] { btnStart, btnStop });

@@ -20,9 +20,9 @@ internal static class TabIgnore
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
 
         var btnAdd = Button(Strings.T("➕ Thêm thủ công", "➕ Add Manually"), ButtonKind.Primary);
-        var btnDelete = Button(Strings.T("🗑 Xóa", "🗑 Delete"), ButtonKind.Danger);
-        var btnExport = Button(Strings.T("📤 Xuất JSON", "📤 Export JSON"));
-        var btnImport = Button(Strings.T("📥 Nhập JSON", "📥 Import JSON"));
+        var btnDelete = Button(Strings.T("✕ Xóa", "✕ Delete"), ButtonKind.Danger);
+        var btnExport = Button(Strings.T("• Xuất JSON", "• Export JSON"));
+        var btnImport = Button(Strings.T("• Nhập JSON", "• Import JSON"));
 
         var toolbar = new FlowLayoutPanel
         {

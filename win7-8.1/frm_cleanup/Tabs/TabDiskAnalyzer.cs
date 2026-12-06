@@ -65,7 +65,7 @@ internal static class TabDiskAnalyzer
             Height = 32,
             Margin = new Padding(0, 0, 8, 8),
         };
-        cmbView.Items.Add(Strings.T("🗺 Treemap", "🗺 Treemap"));
+        cmbView.Items.Add(Strings.T("• Treemap", "• Treemap"));
         cmbView.Items.Add(Strings.T("▤ Danh sách cột", "▤ Bar list"));
         cmbView.SelectedIndex = 0;
         cmbView.ItemsAppearance.BackColor = Theme.CardBg;
@@ -75,13 +75,13 @@ internal static class TabDiskAnalyzer
         cmbView.ForeColor = Theme.TitleText;
         cmbView.BorderColor = Theme.CardBorder;
 
-        var btnBrowse = Button(Strings.T("📁 Chọn thư mục", "📁 Choose Folder"));
-        var btnScan = Button(Strings.T("🔍 Quét ổ đĩa", "🔍 Scan"), ButtonKind.Primary);
-        var btnRefresh = Button(Strings.T("🔄 Làm mới", "🔄 Refresh"), enabled: false);
+        var btnBrowse = Button(Strings.T("■ Chọn thư mục", "■ Choose Folder"));
+        var btnScan = Button(Strings.T("• Quét ổ đĩa", "• Scan"), ButtonKind.Primary);
+        var btnRefresh = Button(Strings.T("↻ Làm mới", "↻ Refresh"), enabled: false);
         var btnCancel = Button(Strings.T("⏹ Hủy", "⏹ Cancel"), enabled: false);
         var btnUp = Button(Strings.T("⬆ Lên trên", "⬆ Up"), enabled: false);
-        var btnOpenLocation = Button(Strings.T("📂 Mở vị trí", "📂 Open Location"), enabled: false);
-        var btnDelete = Button(Strings.T("🗑 Xóa", "🗑 Delete"), ButtonKind.Danger, enabled: false);
+        var btnOpenLocation = Button(Strings.T("■ Mở vị trí", "■ Open Location"), enabled: false);
+        var btnDelete = Button(Strings.T("✕ Xóa", "✕ Delete"), ButtonKind.Danger, enabled: false);
 
         var topBar = new FlowLayoutPanel
         {

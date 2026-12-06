@@ -43,7 +43,9 @@ public static class ServiceOptimizerService
             ["XboxNetApiSvc"] = (ServiceRisk.Safe, "Hỗ trợ mạng cho Xbox app.", "Xbox Live Networking Service."),
             ["WalletService"] = (ServiceRisk.Safe, "Microsoft Wallet, ít dùng tại nhiều khu vực.", "Microsoft Wallet Service."),
             ["lfsvc"] = (ServiceRisk.Caution, "Dịch vụ định vị (Location). Tắt sẽ mất tính năng định vị trong app/Maps.", "Geolocation Service. Disabling breaks location-based apps."),
-            ["SysMain"] = (ServiceRisk.Caution, "Superfetch/SysMain cải thiện tốc độ mở app trên HDD. Không nên tắt nếu dùng SSD để tăng tuổi thọ ổ, nhưng cân nhắc kỹ trên HDD.", "Superfetch. Helps app launch speed on HDD; consider carefully, especially on HDD."),
+            ["SysMain"] = (ServiceRisk.Caution, "Superfetch/SysMain cải thiện tốc độ mở app trên HDD. Trên SSD có thể tắt nếu muốn giảm ghi nền; trên HDD không nên tắt.", "Superfetch. Improves app launch speed on HDD (keep on HDD; optional to disable on SSD)."),
+            ["BFE"] = (ServiceRisk.Caution, "Base Filtering Engine — nền tảng của Windows Firewall và bảo mật mạng. Không nên tắt.", "Base Filtering Engine — core dependency for Windows Firewall and network security. Do not disable."),
+            ["BITS"] = (ServiceRisk.Caution, "Background Intelligent Transfer Service — dùng cho Windows Update và tải nền. Không nên tắt.", "Background Intelligent Transfer Service — used by Windows Update and background downloads. Do not disable."),
             ["WSearch"] = (ServiceRisk.Caution, "Windows Search index — tắt sẽ làm tìm kiếm file/Start Menu chậm hơn.", "Windows Search indexing. Disabling slows down file/Start Menu search."),
             ["SharedAccess"] = (ServiceRisk.Caution, "Internet Connection Sharing. Tắt nếu không chia sẻ mạng.", "Internet Connection Sharing (ICS)."),
             ["TabletInputService"] = (ServiceRisk.Caution, "Hỗ trợ bàn phím cảm ứng/bút. Giữ nguyên nếu dùng laptop 2-in-1.", "Touch Keyboard and Handwriting Panel Service."),
@@ -121,7 +123,11 @@ public static class ServiceOptimizerService
                 sc.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(10));
                 return true;
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                AppDataService.WriteLog("Services", "StartService", $"{serviceName}: {ex.Message}", LogLevel.Error);
+                return false;
+            }
         });
     }
 
@@ -137,7 +143,11 @@ public static class ServiceOptimizerService
                 sc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(10));
                 return true;
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                AppDataService.WriteLog("Services", "StopService", $"{serviceName}: {ex.Message}", LogLevel.Error);
+                return false;
+            }
         });
     }
 
@@ -149,18 +159,36 @@ public static class ServiceOptimizerService
             {
                 CreateNoWindow = true,
                 UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
             };
             using var proc = Process.Start(psi);
-            if (proc == null) return false;
+            if (proc == null)
+            {
+                AppDataService.WriteLog("Services", "sc.exe", $"Failed to start ({arguments})", LogLevel.Error);
+                return false;
+            }
+            var errTask = proc.StandardError.ReadToEndAsync();
+            string stdout = proc.StandardOutput.ReadToEnd();
             if (!proc.WaitForExit(5000))
             {
                 try { proc.Kill(); } catch { }
+                AppDataService.WriteLog("Services", "sc.exe", $"Timeout ({arguments})", LogLevel.Error);
                 return false;
             }
-            return proc.ExitCode == 0;
+            string stderr = errTask.GetAwaiter().GetResult();
+            if (proc.ExitCode != 0)
+            {
+                string msg = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
+                AppDataService.WriteLog("Services", "sc.exe", $"Exit {proc.ExitCode} ({arguments}): {msg.Trim()}", LogLevel.Error);
+                return false;
+            }
+            AppDataService.WriteLog("Services", "sc.exe", $"OK ({arguments})", LogLevel.Info);
+            return true;
         }
-        catch
+        catch (Exception ex)
         {
+            AppDataService.WriteLog("Services", "sc.exe", $"{arguments}: {ex.Message}", LogLevel.Error);
             return false;
         }
     }

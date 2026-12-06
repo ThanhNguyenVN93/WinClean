@@ -16,10 +16,10 @@ internal static class TabBrowserCleaner
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
         var items = new List<BrowserCleanItem>();
 
-        var btnScan = Button(Strings.T("🔍 Quét trình duyệt", "🔍 Scan Browsers"), ButtonKind.Primary);
-        var btnClean = Button(Strings.T("🧹 Dọn mục đã chọn", "🧹 Clean Selected"), ButtonKind.Danger);
+        var btnScan = Button(Strings.T("• Quét trình duyệt", "• Scan Browsers"), ButtonKind.Primary);
+        var btnClean = Button(Strings.T("• Dọn mục đã chọn", "• Clean Selected"), ButtonKind.Danger);
         var btnSelectAll = Button(Strings.T("☑ Chọn tất cả", "☑ Select All"));
-        var btnSelectSafe = Button(Strings.T("⭐ Chọn an toàn (trừ Cookie)", "⭐ Select Safe (excl. Cookies)"));
+        var btnSelectSafe = Button(Strings.T("★ Chọn an toàn (trừ Cookie)", "★ Select Safe (excl. Cookies)"));
         var btnDeselectAll = Button(Strings.T("☐ Bỏ chọn tất cả", "☐ Deselect All"));
 
         var toolbar = new FlowLayoutPanel

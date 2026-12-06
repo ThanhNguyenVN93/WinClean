@@ -20,7 +20,7 @@ internal static class TabSettings
         var settings = AppDataService.LoadSettings();
 
         var bottomBar = new Panel { Dock = DockStyle.Bottom, Height = 44, Padding = new Padding(0, 6, 0, 0) };
-        var btnRecommended = Button(Strings.T("⭐ Mặc định an toàn", "⭐ Recommended"));
+        var btnRecommended = Button(Strings.T("★ Mặc định an toàn", "★ Recommended"));
         btnRecommended.Dock = DockStyle.Left;
         var btnApply = Button(Strings.T("✔ Áp dụng", "✔ Apply Settings"), ButtonKind.Primary);
         btnApply.Dock = DockStyle.Right;

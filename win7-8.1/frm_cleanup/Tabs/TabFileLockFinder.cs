@@ -25,8 +25,8 @@ internal static class TabFileLockFinder
             FillColor = Theme.CardBg,
             BorderColor = Theme.CardBorder,
         };
-        var btnBrowseFile = Button(Strings.T("📄 Chọn file", "📄 Pick File"));
-        var btnBrowseFolder = Button(Strings.T("📁 Chọn thư mục", "📁 Pick Folder"));
+        var btnBrowseFile = Button(Strings.T("■ Chọn file", "■ Pick File"));
+        var btnBrowseFolder = Button(Strings.T("■ Chọn thư mục", "■ Pick Folder"));
 
         var pathBar = new Panel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(0, 0, 0, 8) };
         btnBrowseFile.Dock = DockStyle.Right;
@@ -39,7 +39,7 @@ internal static class TabFileLockFinder
         pathBar.Controls.Add(spacer2);
         pathBar.Controls.Add(btnBrowseFile);
 
-        var btnFind = Button(Strings.T("🔍 Tìm tiến trình đang khóa", "🔍 Find Locking Processes"), ButtonKind.Primary);
+        var btnFind = Button(Strings.T("• Tìm tiến trình đang khóa", "• Find Locking Processes"), ButtonKind.Primary);
         var btnCloseSelected = Button(Strings.T("⛔ Đóng tiến trình đã chọn", "⛔ Close Selected"), ButtonKind.Danger, enabled: false);
 
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 8) };

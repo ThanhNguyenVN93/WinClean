@@ -17,10 +17,10 @@ internal static class TabLogs
     {
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
 
-        var btnOpenFolder = Button(Strings.T("📂 Mở thư mục log", "📂 Open Log Folder"), ButtonKind.Primary);
-        var btnView = Button(Strings.T("👁 Xem log", "👁 View Log"));
-        var btnDelete = Button(Strings.T("🗑 Xóa", "🗑 Delete"));
-        var btnClearAll = Button(Strings.T("🧹 Xóa tất cả", "🧹 Clear All"), ButtonKind.Danger);
+        var btnOpenFolder = Button(Strings.T("■ Mở thư mục log", "■ Open Log Folder"), ButtonKind.Primary);
+        var btnView = Button(Strings.T("• Xem log", "• View Log"));
+        var btnDelete = Button(Strings.T("✕ Xóa", "✕ Delete"));
+        var btnClearAll = Button(Strings.T("• Xóa tất cả", "• Clear All"), ButtonKind.Danger);
 
         var toolbar = new FlowLayoutPanel
         {
@@ -96,11 +96,17 @@ internal static class TabLogs
             if (!Directory.Exists(AppDataService.LogsDir)) return;
             try
             {
+                var baseFull = Path.GetFullPath(AppDataService.LogsDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
                 var files = new DirectoryInfo(AppDataService.LogsDir)
-                    .GetFiles("*.log")
-                    .OrderByDescending(f => f.CreationTimeUtc);
+                    .GetFiles("*.log", SearchOption.AllDirectories)
+                    .OrderByDescending(f => f.LastWriteTimeUtc);
                 foreach (var f in files)
-                    listBox.Items.Add(f.Name);
+                {
+                    string rel = f.FullName.StartsWith(baseFull, StringComparison.OrdinalIgnoreCase)
+                        ? f.FullName.Substring(baseFull.Length)
+                        : f.Name;
+                    listBox.Items.Add(rel);
+                }
             }
             catch { }
         }
@@ -128,9 +134,9 @@ internal static class TabLogs
         btnView.Click += (_, _) =>
         {
             if (listBox.SelectedItem is not string name) return;
-            string safeName = Path.GetFileName(name);
-            string path = Path.Combine(AppDataService.LogsDir, safeName);
-            if (!File.Exists(path)) return;
+            string baseFull = Path.GetFullPath(AppDataService.LogsDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            string path = Path.GetFullPath(Path.Combine(AppDataService.LogsDir, name));
+            if (!path.StartsWith(baseFull, StringComparison.OrdinalIgnoreCase) || !File.Exists(path)) return;
 
             try
             {

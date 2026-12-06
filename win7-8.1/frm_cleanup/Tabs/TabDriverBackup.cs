@@ -58,11 +58,11 @@ internal static class TabDriverBackup
         cmbCategory.Items.Add(CategoryName(DriverCategory.Other));
         cmbCategory.SelectedIndex = 0;
 
-        var btnScan = Button(Strings.T("🔍 Quét lại", "🔍 Rescan"), ButtonKind.Primary);
-        var btnDuplicates = Button(Strings.T("🔁 Chỉ xem trùng phiên bản", "🔁 Duplicates Only"));
-        var btnBackupGroup = Button(Strings.T("📦 Sao lưu cả nhóm", "📦 Back Up Group"));
-        var btnBackupSelected = Button(Strings.T("💾 Sao lưu đã chọn", "💾 Back Up Selected"), enabled: false);
-        var btnCleanOld = Button(Strings.T("🗑 Gỡ các bản cũ", "🗑 Remove Old Versions"), ButtonKind.Danger);
+        var btnScan = Button(Strings.T("• Quét lại", "• Rescan"), ButtonKind.Primary);
+        var btnDuplicates = Button(Strings.T("↻ Chỉ xem trùng phiên bản", "↻ Duplicates Only"));
+        var btnBackupGroup = Button(Strings.T("■ Sao lưu cả nhóm", "■ Back Up Group"));
+        var btnBackupSelected = Button(Strings.T("■ Sao lưu đã chọn", "■ Back Up Selected"), enabled: false);
+        var btnCleanOld = Button(Strings.T("✕ Gỡ các bản cũ", "✕ Remove Old Versions"), ButtonKind.Danger);
 
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 8) };
         toolbar.Controls.AddRange(new Control[] { cmbCategory, btnScan, btnDuplicates, btnBackupGroup, btnBackupSelected, btnCleanOld });
@@ -115,7 +115,7 @@ internal static class TabDriverBackup
         var colBackup = new DataGridViewButtonColumn
         {
             HeaderText = "",
-            Text = Strings.T("💾 Lẻ", "💾 Single"),
+            Text = Strings.T("■ Lẻ", "■ Single"),
             UseColumnTextForButtonValue = true,
             MinimumWidth = 80,
             AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells,
@@ -171,7 +171,7 @@ internal static class TabDriverBackup
             foreach (var d in list)
             {
                 string deviceLabel = string.IsNullOrWhiteSpace(d.OriginalName) ? d.Provider : $"{d.Provider} ({d.OriginalName})";
-                int idx = grid.Rows.Add(false, deviceLabel, d.ClassName, CategoryName(d.Category), d.Version, Strings.T("💾 Lẻ", "💾 Single"));
+                int idx = grid.Rows.Add(false, deviceLabel, d.ClassName, CategoryName(d.Category), d.Version, Strings.T("■ Lẻ", "■ Single"));
                 grid.Rows[idx].Tag = d;
 
                 if (dupGroups.TryGetValue(d.OriginalName, out var ordered) && ordered.Count > 1 && !ReferenceEquals(ordered[0], d))
@@ -280,8 +280,8 @@ internal static class TabDriverBackup
         bool ConfirmBackupDestination(string destRoot, bool isSingleDrive)
         {
             string warn = isSingleDrive
-                ? Strings.T("\n\n⚠️ Máy chỉ có 1 ổ đĩa nên bản sao lưu nằm cùng ổ với Windows — nếu ổ cứng hỏng sẽ mất luôn bản sao lưu. Nên copy thư mục này ra USB/ổ ngoài để an toàn.",
-                             "\n\n⚠️ This machine has only one drive, so the backup sits on the same drive as Windows — if the drive fails, the backup is lost too. Copy this folder to a USB/external drive for real safety.")
+                ? Strings.T("\n\n! Máy chỉ có 1 ổ đĩa nên bản sao lưu nằm cùng ổ với Windows — nếu ổ cứng hỏng sẽ mất luôn bản sao lưu. Nên copy thư mục này ra USB/ổ ngoài để an toàn.",
+                             "\n\n! This machine has only one drive, so the backup sits on the same drive as Windows — if the drive fails, the backup is lost too. Copy this folder to a USB/external drive for real safety.")
                 : "";
             var icon = isSingleDrive ? MessageBoxIcon.Warning : MessageBoxIcon.Question;
             var confirm = MessageBox.Show(
@@ -412,8 +412,8 @@ internal static class TabDriverBackup
 
             var (destRoot, isSingleDrive) = DriverBackupService.GetDefaultBackupRoot();
             string warn = isSingleDrive
-                ? Strings.T("\n\n⚠️ Máy chỉ có 1 ổ đĩa nên bản sao lưu nằm cùng ổ với Windows — nếu ổ cứng hỏng sẽ mất luôn bản sao lưu. Nên copy thư mục này ra USB/ổ ngoài để an toàn.",
-                             "\n\n⚠️ This machine has only one drive, so the backup sits on the same drive as Windows — if the drive fails, the backup is lost too. Copy this folder to a USB/external drive for real safety.")
+                ? Strings.T("\n\n! Máy chỉ có 1 ổ đĩa nên bản sao lưu nằm cùng ổ với Windows — nếu ổ cứng hỏng sẽ mất luôn bản sao lưu. Nên copy thư mục này ra USB/ổ ngoài để an toàn.",
+                             "\n\n! This machine has only one drive, so the backup sits on the same drive as Windows — if the drive fails, the backup is lost too. Copy this folder to a USB/external drive for real safety.")
                 : "";
 
             string preview = string.Join("\n", oldDrivers.Take(8).Select(d => $"• {d.Provider} ({d.Version})"));

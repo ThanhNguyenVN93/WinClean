@@ -40,7 +40,7 @@ internal static class TabQuickSearch
             FillColor = Theme.CardBg,
             BorderColor = Theme.CardBorder,
         };
-        var btnSearch = Button(Strings.T("🔍 Tìm", "🔍 Search"), ButtonKind.Primary);
+        var btnSearch = Button(Strings.T("• Tìm", "• Search"), ButtonKind.Primary);
         var btnStop = Button(Strings.T("⛔ Dừng", "⛔ Stop"), ButtonKind.Danger, enabled: false);
         var searchBar = new Panel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(0, 0, 0, 8) };
         btnSearch.Dock = DockStyle.Right;
@@ -105,7 +105,7 @@ internal static class TabQuickSearch
                 lblBgIndex.Visible = true;
                 barBgIndex.Visible = true;
                 barBgIndex.Value = (barBgIndex.Value + 7) % 100;
-                lblBgIndex.Text = Strings.T($"🗂️ Đang xây index nền: {QuickSearchService.IndexedCount:N0} mục...", $"🗂️ Building background index: {QuickSearchService.IndexedCount:N0} item(s)...");
+                lblBgIndex.Text = Strings.T($"• Đang xây index nền: {QuickSearchService.IndexedCount:N0} mục...", $"• Building background index: {QuickSearchService.IndexedCount:N0} item(s)...");
             }
             else
             {
@@ -188,7 +188,7 @@ internal static class TabQuickSearch
             {
                 if (!QuickSearchService.IsOwnIndexBuilt && QuickSearchService.IsIndexing)
                 {
-                    lblEngine.Text = Strings.T("🗂️ Đang xây index nền, chờ chút...", "🗂️ Background index is still building, please wait...");
+                    lblEngine.Text = Strings.T("• Đang xây index nền, chờ chút...", "• Background index is still building, please wait...");
                     StartBusy(Strings.T("⏳ Đang hoàn tất index nền...", "⏳ Finishing background indexing..."));
                     await QuickSearchService.WaitForIndexAsync();
                     if (root.IsDisposed) return;
@@ -196,7 +196,7 @@ internal static class TabQuickSearch
                 }
                 else if (!QuickSearchService.IsOwnIndexBuilt)
                 {
-                    lblEngine.Text = Strings.T("🗂️ Đang xây index tạm (chỉ lần đầu)...", "🗂️ Building a temporary index (first time only)...");
+                    lblEngine.Text = Strings.T("• Đang xây index tạm (chỉ lần đầu)...", "• Building a temporary index (first time only)...");
                     StartBusy(Strings.T("⏳ Đang quét ổ đĩa...", "⏳ Scanning drives..."));
                     await Task.Run(() =>
                     {
@@ -224,8 +224,8 @@ internal static class TabQuickSearch
                 }
                 if (myCts.IsCancellationRequested) return;
                 lblEngine.Text = asFallback
-                    ? Strings.T("🗂️ Everything không trả kết quả — đã tự chuyển sang index riêng.", "🗂️ Everything returned nothing — fell back to the own index.")
-                    : Strings.T("🗂️ Đang dùng index tạm trong bộ nhớ.", "🗂️ Using in-memory temporary index.");
+                    ? Strings.T("• Everything không trả kết quả — đã tự chuyển sang index riêng.", "• Everything returned nothing — fell back to the own index.")
+                    : Strings.T("• Đang dùng index tạm trong bộ nhớ.", "• Using in-memory temporary index.");
                 var sw = Stopwatch.StartNew();
                 var results = await Task.Run(() => QuickSearchService.SearchOwnIndex(query));
                 sw.Stop();

@@ -24,8 +24,8 @@ internal static class TabFileShredder
         {
             Dock = DockStyle.Top,
             Text = Strings.T(
-                "⚠️ CẢNH BÁO: File/thư mục bị xóa bằng công cụ này sẽ bị ghi đè bằng dữ liệu ngẫu nhiên nhiều lần rồi xóa — KHÔNG THỂ khôi phục bằng bất kỳ công cụ phục hồi dữ liệu nào, kể cả Thùng rác. Hãy chắc chắn trước khi tiếp tục.",
-                "⚠️ WARNING: Files/folders deleted with this tool are overwritten with random data multiple times then deleted — they CANNOT be recovered by any data-recovery tool, not even the Recycle Bin. Be sure before continuing."),
+                "! CẢNH BÁO: File/thư mục bị xóa bằng công cụ này sẽ bị ghi đè bằng dữ liệu ngẫu nhiên nhiều lần rồi xóa — KHÔNG THỂ khôi phục bằng bất kỳ công cụ phục hồi dữ liệu nào, kể cả Thùng rác. Hãy chắc chắn trước khi tiếp tục.",
+                "! WARNING: Files/folders deleted with this tool are overwritten with random data multiple times then deleted — they CANNOT be recovered by any data-recovery tool, not even the Recycle Bin. Be sure before continuing."),
             Font = Theme.FontBase,
             ForeColor = Theme.Danger,
             AutoSize = false,
@@ -34,8 +34,8 @@ internal static class TabFileShredder
             Padding = new Padding(0, 4, 0, 8),
         };
 
-        var btnAddFile = Button(Strings.T("📄 Thêm file", "📄 Add File"));
-        var btnAddFolder = Button(Strings.T("📁 Thêm thư mục", "📁 Add Folder"));
+        var btnAddFile = Button(Strings.T("■ Thêm file", "■ Add File"));
+        var btnAddFolder = Button(Strings.T("■ Thêm thư mục", "■ Add Folder"));
         var btnRemoveSelected = Button(Strings.T("✖ Bỏ khỏi danh sách", "✖ Remove"));
         var addBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 8) };
         addBar.Controls.AddRange(new Control[] { btnAddFile, btnAddFolder, btnRemoveSelected });
@@ -68,7 +68,7 @@ internal static class TabFileShredder
             Margin = new Padding(0, 6, 0, 0),
         };
 
-        var btnStart = Button(Strings.T("🔥 Xóa vĩnh viễn", "🔥 Shred Permanently"), ButtonKind.Danger, enabled: false);
+        var btnStart = Button(Strings.T("★ Xóa vĩnh viễn", "★ Shred Permanently"), ButtonKind.Danger, enabled: false);
         var btnStop = Button(Strings.T("⛔ Dừng", "⛔ Stop"), ButtonKind.Danger, enabled: false);
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 8) };
         toolbar.Controls.AddRange(new Control[] { cmbPasses, btnStart, btnStop });

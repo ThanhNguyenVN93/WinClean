@@ -17,11 +17,11 @@ internal static class TabHostsManager
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
         string originalContent = "";
 
-        var btnRefresh = Button(Strings.T("🔄 Làm mới", "🔄 Refresh"));
-        var btnBackup = Button(Strings.T("💾 Sao lưu", "💾 Back Up"));
+        var btnRefresh = Button(Strings.T("↻ Làm mới", "↻ Refresh"));
+        var btnBackup = Button(Strings.T("■ Sao lưu", "■ Back Up"));
         var btnAdd = Button(Strings.T("➕ Thêm dòng", "➕ Add Entry"), ButtonKind.Primary);
         var btnToggle = Button(Strings.T("⏯ Bật/Tắt đã chọn", "⏯ Toggle Selected"));
-        var btnDelete = Button(Strings.T("🗑️ Xoá đã chọn", "🗑️ Delete Selected"), ButtonKind.Danger);
+        var btnDelete = Button(Strings.T("✕ Xoá đã chọn", "✕ Delete Selected"), ButtonKind.Danger);
         var btnSave = Button(Strings.T("✔ Lưu thay đổi", "✔ Save Changes"), ButtonKind.Success);
         var btnRestoreDefault = Button(Strings.T("↩ Khôi phục mặc định", "↩ Restore Default"), ButtonKind.Danger);
         var cboBackups = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260, Font = Theme.FontSmall };
@@ -109,7 +109,7 @@ internal static class TabHostsManager
             {
                 originalContent = "";
                 grid.Rows.Clear();
-                lblStatus.Text = Strings.T("⚠ Không tìm thấy file hosts! Bấm \"Khôi phục mặc định\" để tạo lại.", "⚠ Hosts file not found! Click \"Restore Default\" to recreate it.");
+                lblStatus.Text = Strings.T("! Không tìm thấy file hosts! Bấm \"Khôi phục mặc định\" để tạo lại.", "! Hosts file not found! Click \"Restore Default\" to recreate it.");
                 btnSave.Enabled = false;
                 return;
             }
@@ -282,8 +282,8 @@ internal static class TabHostsManager
         var firewallPanel = BuildFirewallPanel();
         firewallPanel.Visible = false;
 
-        var btnSectionHosts = Button(Strings.T("🌍 Hosts File", "🌍 Hosts File"), ButtonKind.Primary);
-        var btnSectionFirewall = Button(Strings.T("🧱 Firewall", "🧱 Firewall"));
+        var btnSectionHosts = Button(Strings.T("• Hosts File", "• Hosts File"), ButtonKind.Primary);
+        var btnSectionFirewall = Button(Strings.T("• Firewall", "• Firewall"));
         var sectionBar = new FlowLayoutPanel
         {
             Dock = DockStyle.Top,
@@ -332,9 +332,9 @@ internal static class TabHostsManager
         var toggleDomain = new Guna2ToggleSwitch();
         var toggleePrivate = new Guna2ToggleSwitch();
         var togglePublic = new Guna2ToggleSwitch();
-        var rowDomain = SettingRow(Strings.T("🏢 Firewall - Mạng Domain", "🏢 Firewall - Domain Network"), "", toggleDomain);
-        var rowPrivate = SettingRow(Strings.T("🏠 Firewall - Mạng Riêng tư", "🏠 Firewall - Private Network"), "", toggleePrivate);
-        var rowPublic = SettingRow(Strings.T("🌐 Firewall - Mạng Công cộng", "🌐 Firewall - Public Network"), "", togglePublic);
+        var rowDomain = SettingRow(Strings.T("• Firewall - Mạng Domain", "• Firewall - Domain Network"), "", toggleDomain);
+        var rowPrivate = SettingRow(Strings.T("• Firewall - Mạng Riêng tư", "• Firewall - Private Network"), "", toggleePrivate);
+        var rowPublic = SettingRow(Strings.T("● Firewall - Mạng Công cộng", "● Firewall - Public Network"), "", togglePublic);
         rowDomain.Height = 58; rowPrivate.Height = 58; rowPublic.Height = 58;
         rowDomain.Padding = new Padding(0, 10, 0, 10);
         rowPrivate.Padding = new Padding(0, 10, 0, 10);
@@ -356,10 +356,10 @@ internal static class TabHostsManager
         toggleePrivate.CheckedChanged += (_, _) => { if (!syncingProfiles) FirewallService.SetProfileState(FirewallProfile.Private, toggleePrivate.Checked); };
         togglePublic.CheckedChanged += (_, _) => { if (!syncingProfiles) FirewallService.SetProfileState(FirewallProfile.Public, togglePublic.Checked); };
 
-        var btnScan = Button(Strings.T("🔍 Quét rule", "🔍 Scan Rules"), ButtonKind.Primary);
+        var btnScan = Button(Strings.T("• Quét rule", "• Scan Rules"), ButtonKind.Primary);
         var btnEnable = Button(Strings.T("▶ Bật đã chọn", "▶ Enable Selected"));
         var btnDisable = Button(Strings.T("⏸ Tắt đã chọn", "⏸ Disable Selected"));
-        var btnDelete = Button(Strings.T("🗑️ Xoá đã chọn", "🗑️ Delete Selected"), ButtonKind.Danger);
+        var btnDelete = Button(Strings.T("✕ Xoá đã chọn", "✕ Delete Selected"), ButtonKind.Danger);
         var btnBlockProgram = Button(Strings.T("⛔ Chặn chương trình...", "⛔ Block a Program..."), ButtonKind.Danger);
         var btnAllowProgram = Button(Strings.T("✔ Cho phép chương trình...", "✔ Allow a Program..."), ButtonKind.Success);
 
@@ -376,7 +376,7 @@ internal static class TabHostsManager
         var txtSearch = new Guna2TextBox
         {
             Width = 320,
-            PlaceholderText = Strings.T("🔎 Tìm theo tên rule...", "🔎 Search by rule name..."),
+            PlaceholderText = Strings.T("• Tìm theo tên rule...", "• Search by rule name..."),
             Font = Theme.FontSmall,
         };
         var searchBar = new FlowLayoutPanel

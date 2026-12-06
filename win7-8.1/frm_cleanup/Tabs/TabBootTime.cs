@@ -18,7 +18,7 @@ internal static class TabBootTime
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
         var records = new List<BootRecord>();
 
-        var btnRefresh = Button(Strings.T("🔄 Làm mới", "🔄 Refresh"), ButtonKind.Primary);
+        var btnRefresh = Button(Strings.T("↻ Làm mới", "↻ Refresh"), ButtonKind.Primary);
 
         var toolbar = new FlowLayoutPanel
         {

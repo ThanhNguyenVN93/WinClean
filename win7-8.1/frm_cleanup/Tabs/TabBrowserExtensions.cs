@@ -16,9 +16,9 @@ internal static class TabBrowserExtensions
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
         var items = new List<BrowserExtensionItem>();
 
-        var btnScan = Button(Strings.T("🔍 Quét extension", "🔍 Scan Extensions"), ButtonKind.Primary);
-        var btnRemove = Button(Strings.T("🗑️ Gỡ đã chọn", "🗑️ Remove Selected"), ButtonKind.Danger);
-        var btnOpenFolder = Button(Strings.T("📂 Mở thư mục", "📂 Open Folder"));
+        var btnScan = Button(Strings.T("• Quét extension", "• Scan Extensions"), ButtonKind.Primary);
+        var btnRemove = Button(Strings.T("✕ Gỡ đã chọn", "✕ Remove Selected"), ButtonKind.Danger);
+        var btnOpenFolder = Button(Strings.T("■ Mở thư mục", "■ Open Folder"));
 
         var toolbar = new FlowLayoutPanel
         {

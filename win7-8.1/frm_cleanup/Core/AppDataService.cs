@@ -116,6 +116,14 @@ public static class AppDataService
         }
     }
 
+    private static string SanitizeLogFolderName(string module)
+    {
+        if (string.IsNullOrWhiteSpace(module)) return "General";
+        var invalid = Path.GetInvalidFileNameChars();
+        var cleaned = new string(module.Trim().Select(c => invalid.Contains(c) ? '_' : c).ToArray());
+        return string.IsNullOrWhiteSpace(cleaned) ? "General" : cleaned;
+    }
+
     public static void WriteLog(string module, string action, string details, LogLevel level = LogLevel.Info)
     {
         lock (IoLock)
@@ -125,9 +133,10 @@ public static class AppDataService
                 var settings = LoadSettings();
                 if (!settings.CreateLogsOnChange) return;
 
-                Directory.CreateDirectory(LogsDir);
-                string fileName = $"frm_cleanup_Log_{DateTime.Now:yyyy-MM-dd_(HH_mm_ss)}.log";
-                string path = Path.Combine(LogsDir, fileName);
+                string featureDir = Path.Combine(LogsDir, SanitizeLogFolderName(module));
+                Directory.CreateDirectory(featureDir);
+                string fileName = $"{DateTime.Now:yyyy-MM-dd}.log";
+                string path = Path.Combine(featureDir, fileName);
                 string levelTag = level switch { LogLevel.Warning => "WARN", LogLevel.Error => "ERROR", _ => "INFO" };
                 string line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] [{levelTag}] [{module}] {action}: {details}{Environment.NewLine}";
                 File.AppendAllText(path, line);
@@ -150,14 +159,17 @@ public static class AppDataService
             try
             {
                 if (!Directory.Exists(LogsDir)) return;
-                var files = new DirectoryInfo(LogsDir)
-                    .GetFiles("*.log")
-                    .OrderByDescending(f => f.CreationTimeUtc)
-                    .Skip(maxFiles)
-                    .ToList();
-                foreach (var f in files)
+                var root = new DirectoryInfo(LogsDir);
+                foreach (var dir in root.GetDirectories().Append(root))
                 {
-                    try { f.Delete(); } catch { }
+                    var files = dir.GetFiles("*.log")
+                        .OrderByDescending(f => f.LastWriteTimeUtc)
+                        .Skip(maxFiles)
+                        .ToList();
+                    foreach (var f in files)
+                    {
+                        try { f.Delete(); } catch { }
+                    }
                 }
             }
             catch { }

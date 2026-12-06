@@ -36,4 +36,7 @@
     <Reference Include="Microsoft.CSharp" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\wiztree_4_34_portable.zip" LogicalName="wiztree_portable.zip" />
+  </ItemGroup>
 </Project>

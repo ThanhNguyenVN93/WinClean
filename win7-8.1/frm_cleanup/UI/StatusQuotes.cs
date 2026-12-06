@@ -60,6 +60,6 @@ internal static class StatusQuotes
     {
         int h = (int)uptime.TotalHours;
         int m = uptime.Minutes;
-        return vietnamese ? $"⏱ Máy chạy: {h}g{m:D2}p" : $"⏱ Uptime: {h}h{m:D2}m";
+        return vietnamese ? $"• Máy chạy: {h}g{m:D2}p" : $"• Uptime: {h}h{m:D2}m";
     }
 }

@@ -21,8 +21,8 @@ internal static class TabTools
         var cts = new CancellationTokenSource();
         root.Disposed += (_, _) => { try { cts.Cancel(); } catch { } cts.Dispose(); };
 
-        var btnScan = Button(Strings.T("🔍 Quét Shortcut lỗi", "🔍 Scan Shortcuts"), ButtonKind.Primary);
-        var btnFix = Button(Strings.T("🗑 Xóa đã chọn", "🗑 Delete Selected"), ButtonKind.Danger, enabled: false);
+        var btnScan = Button(Strings.T("• Quét Shortcut lỗi", "• Scan Shortcuts"), ButtonKind.Primary);
+        var btnFix = Button(Strings.T("✕ Xóa đã chọn", "✕ Delete Selected"), ButtonKind.Danger, enabled: false);
         var btnSelectAll = Button(Strings.T("☑ Chọn hết", "☑ Select All"), enabled: false);
         var btnDeselectAll = Button(Strings.T("☐ Bỏ chọn", "☐ Deselect All"), enabled: false);
 

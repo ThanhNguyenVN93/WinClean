@@ -73,7 +73,29 @@ internal sealed class NavItem : Panel
         }
     }
 
-    public bool MatchesSearch(string query) => _searchText.Contains(query.ToLowerInvariant());
+    public bool MatchesSearch(string query)
+    {
+        if (string.IsNullOrWhiteSpace(query)) return true;
+        return RemoveDiacritics(_searchText).Contains(RemoveDiacritics(query));
+    }
+
+    private static string RemoveDiacritics(string text)
+    {
+        string normalized = text.Normalize(System.Text.NormalizationForm.FormD);
+        var sb = new System.Text.StringBuilder(normalized.Length);
+        foreach (char c in normalized)
+        {
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.NonSpacingMark)
+                continue;
+            sb.Append(c switch
+            {
+                'đ' => 'd',
+                'Đ' => 'd',
+                _ => char.ToLowerInvariant(c)
+            });
+        }
+        return sb.ToString().Normalize(System.Text.NormalizationForm.FormC);
+    }
 
     public void SetBadge(string? text)
     {

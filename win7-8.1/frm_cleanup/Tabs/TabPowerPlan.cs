@@ -13,15 +13,15 @@ internal static class TabPowerPlan
 {
     private static readonly (string Guid, string Icon, string ViName, string EnName, string ViDesc, string EnDesc)[] Known =
     {
-        (PerformanceModeService.PowerSaverGuid, "🔋",
+        (PerformanceModeService.PowerSaverGuid, "■",
             "Tiết kiệm pin", "Power Saver",
             "Giảm hiệu năng CPU/màn hình để kéo dài thời lượng pin — hợp khi dùng laptop rời nguồn lâu.",
             "Lowers CPU/display performance to extend battery life — best for long unplugged laptop use."),
-        ("381b4222-f694-41f0-9685-ff5bb260df2e", "⚖️",
+        ("381b4222-f694-41f0-9685-ff5bb260df2e", "⚖",
             "Cân bằng", "Balanced",
             "Tự điều chỉnh hiệu năng theo nhu cầu thực tế — lựa chọn mặc định phù hợp cho hầu hết công việc hàng ngày.",
             "Automatically balances performance with power use — the right default for most everyday work."),
-        ("8c5e7fce-e8bf-4a96-9799-21f47afe3af3", "🚀",
+        ("8c5e7fce-e8bf-4a96-9799-21f47afe3af3", "►",
             "Hiệu năng cao", "High Performance",
             "Luôn chạy CPU ở xung tối đa — hợp khi chơi game, render, hoặc làm việc nặng cần hiệu năng tối đa.",
             "Keeps the CPU at maximum clock at all times — best for gaming, rendering, or heavy workloads."),
@@ -76,7 +76,7 @@ internal static class TabPowerPlan
 
         // ---- Thẻ liên kết sang Game/Performance Mode - cũng chuyển Power Plan nhưng tự động theo game ----
         var gameModeCard = BuildBaseCard(
-            "🎮",
+            "►",
             Strings.T("Game / Hiệu năng", "Game / Performance Mode"),
             Strings.T("Tự chuyển sang Hiệu năng cao khi phát hiện game toàn màn hình, tự trả về Cân bằng khi thoát game. Bấm để mở tab riêng.",
                       "Auto-switches to High Performance when a fullscreen game is detected, and back to Balanced on exit. Click to open its own tab."),
@@ -106,7 +106,7 @@ internal static class TabPowerPlan
                 bool isActive = match?.IsActive == true;
                 var card = BuildBaseCard(icon, Strings.T(viName, enName), Strings.T(viDesc, enDesc), out var badge, out var btn);
                 card.FillColor = isActive ? Theme.NavActiveBg : Theme.CardBg;
-                badge.Text = isActive ? Strings.T("✅ Đang dùng", "✅ Currently active") : "";
+                badge.Text = isActive ? Strings.T("✓ Đang dùng", "✓ Currently active") : "";
                 btn.Enabled = !isActive;
                 btn.Text = isActive ? Strings.T("Đang dùng", "Active") : Strings.T("Kích hoạt", "Activate");
                 string capturedGuid = guid;
@@ -136,12 +136,12 @@ internal static class TabPowerPlan
             foreach (var other in others)
             {
                 var card = BuildBaseCard(
-                    "🔧",
+                    "⚙",
                     other.Name,
                     Strings.T("Power Plan riêng của nhà sản xuất máy (OEM) hoặc do phần mềm khác tạo ra.", "A manufacturer (OEM) or third-party power plan."),
                     out var badge, out var btn);
                 card.FillColor = other.IsActive ? Theme.NavActiveBg : Theme.CardBg;
-                badge.Text = other.IsActive ? Strings.T("✅ Đang dùng", "✅ Currently active") : "";
+                badge.Text = other.IsActive ? Strings.T("✓ Đang dùng", "✓ Currently active") : "";
                 btn.Enabled = !other.IsActive;
                 btn.Text = other.IsActive ? Strings.T("Đang dùng", "Active") : Strings.T("Kích hoạt", "Activate");
                 string capturedGuid = other.Guid;

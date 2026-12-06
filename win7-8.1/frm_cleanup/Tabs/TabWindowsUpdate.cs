@@ -59,7 +59,7 @@ internal static class TabWindowsUpdate
 
         var btnPause = Button(Strings.T("⏸ Tạm dừng", "⏸ Pause"), ButtonKind.Primary);
         var btnResume = Button(Strings.T("▶ Tiếp tục cập nhật", "▶ Resume Updates"));
-        var btnCheckNow = Button(Strings.T("🔍 Kiểm tra ngay", "🔍 Check Now"));
+        var btnCheckNow = Button(Strings.T("• Kiểm tra ngay", "• Check Now"));
         var btnOpenSettings = Button(Strings.T("⚙ Mở Settings", "⚙ Open Settings"));
 
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 8) };
@@ -139,7 +139,7 @@ internal static class TabWindowsUpdate
                 if (!root.IsDisposed)
                 {
                     btnCheckNow.Enabled = true;
-                    btnCheckNow.Text = Strings.T("🔍 Kiểm tra ngay", "🔍 Check Now");
+                    btnCheckNow.Text = Strings.T("• Kiểm tra ngay", "• Check Now");
                 }
             }
         };
@@ -173,7 +173,7 @@ internal static class TabWindowsUpdate
         var colUninstall = new DataGridViewButtonColumn
         {
             HeaderText = "",
-            Text = Strings.T("🗑 Gỡ", "🗑 Remove"),
+            Text = Strings.T("✕ Gỡ", "✕ Remove"),
             UseColumnTextForButtonValue = true,
             MinimumWidth = 90,
             AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells,
@@ -204,7 +204,7 @@ internal static class TabWindowsUpdate
         };
         var lblDetailDate = new Label { Dock = DockStyle.Top, Font = Theme.FontSmall, ForeColor = Theme.MutedText, Height = 20, AutoEllipsis = true };
         var lblDetailBy = new Label { Dock = DockStyle.Top, Font = Theme.FontSmall, ForeColor = Theme.MutedText, Height = 20, AutoEllipsis = true };
-        var btnOpenKbPage = Button(Strings.T("🌐 Chi tiết (ms.com)", "🌐 Details (ms.com)"), enabled: false);
+        var btnOpenKbPage = Button(Strings.T("● Chi tiết (ms.com)", "● Details (ms.com)"), enabled: false);
         btnOpenKbPage.Margin = new Padding(0, 0, 8, 0);
         var detailToolbar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36, AutoSize = false, Padding = new Padding(0, 4, 0, 0) };
         detailToolbar.Controls.Add(btnOpenKbPage);
@@ -235,7 +235,7 @@ internal static class TabWindowsUpdate
             grid.Rows.Clear();
             foreach (var item in WindowsUpdateService.GetRecentUpdates())
             {
-                int idx = grid.Rows.Add(item.KbId, item.Description, item.InstalledOn == DateTime.MinValue ? "—" : item.InstalledOn.ToString("dd/MM/yyyy"), Strings.T("🗑 Gỡ", "🗑 Remove"));
+                int idx = grid.Rows.Add(item.KbId, item.Description, item.InstalledOn == DateTime.MinValue ? "—" : item.InstalledOn.ToString("dd/MM/yyyy"), Strings.T("✕ Gỡ", "✕ Remove"));
                 grid.Rows[idx].Tag = item;
             }
             if (grid.Rows.Count == 0)
@@ -259,11 +259,11 @@ internal static class TabWindowsUpdate
 
             if (e.ColumnIndex != colUninstall.Index)
             {
-                lblDetailTitle.Text = Strings.T($"📄 {item.KbId} — {item.Description}", $"📄 {item.KbId} — {item.Description}");
+                lblDetailTitle.Text = Strings.T($"■ {item.KbId} — {item.Description}", $"■ {item.KbId} — {item.Description}");
                 string installedBy = string.IsNullOrWhiteSpace(item.InstalledBy) ? Strings.T("không rõ", "unknown") : item.InstalledBy;
                 string installedDate = item.InstalledOn == DateTime.MinValue ? "—" : item.InstalledOn.ToString("dd/MM/yyyy");
-                lblDetailDate.Text = Strings.T($"📅 Ngày cài: {installedDate}", $"📅 Installed: {installedDate}");
-                lblDetailBy.Text = Strings.T($"👤 Cài bởi: {installedBy}", $"👤 By: {installedBy}");
+                lblDetailDate.Text = Strings.T($"■ Ngày cài: {installedDate}", $"■ Installed: {installedDate}");
+                lblDetailBy.Text = Strings.T($"• Cài bởi: {installedBy}", $"• By: {installedBy}");
                 currentSupportUrl = item.SupportUrl;
                 btnOpenKbPage.Enabled = !string.IsNullOrWhiteSpace(currentSupportUrl);
                 return;
@@ -273,8 +273,8 @@ internal static class TabWindowsUpdate
 
             var confirm = MessageBox.Show(
                 Strings.T(
-                    $"Gỡ {item.KbId} ({item.Description})?\n\n⚠ Nếu đây là bản vá bảo mật, máy sẽ hở lại lỗ hổng đó cho tới khi cài lại. Chỉ nên gỡ khi bản này đang gây lỗi cụ thể (màn hình xanh, driver hỏng...). Một số bản cumulative không thể gỡ nếu đã bị bản mới hơn đè lên.",
-                    $"Remove {item.KbId} ({item.Description})?\n\n⚠ If this is a security patch, the system will be exposed to that vulnerability again until reinstalled. Only remove it if it's causing a specific problem (BSOD, broken driver...). Some cumulative updates can't be removed once superseded by a newer one."),
+                    $"Gỡ {item.KbId} ({item.Description})?\n\n! Nếu đây là bản vá bảo mật, máy sẽ hở lại lỗ hổng đó cho tới khi cài lại. Chỉ nên gỡ khi bản này đang gây lỗi cụ thể (màn hình xanh, driver hỏng...). Một số bản cumulative không thể gỡ nếu đã bị bản mới hơn đè lên.",
+                    $"Remove {item.KbId} ({item.Description})?\n\n! If this is a security patch, the system will be exposed to that vulnerability again until reinstalled. Only remove it if it's causing a specific problem (BSOD, broken driver...). Some cumulative updates can't be removed once superseded by a newer one."),
                 "Windows Update", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
             if (confirm != DialogResult.Yes) return;
 

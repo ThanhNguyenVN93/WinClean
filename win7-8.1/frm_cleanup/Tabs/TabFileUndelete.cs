@@ -64,7 +64,7 @@ internal static class TabFileUndelete
         var topBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 4) };
         topBar.Controls.AddRange(new Control[] { cmbDrive, lblMediaType });
 
-        var btnStartCarve = Button(Strings.T("▶️ Bắt đầu dò sâu", "▶️ Start Deep Scan"), ButtonKind.Primary, enabled: false);
+        var btnStartCarve = Button(Strings.T("▶ Bắt đầu dò sâu", "▶ Start Deep Scan"), ButtonKind.Primary, enabled: false);
 
         DriveMediaType mediaType = DriveMediaType.Unknown;
         async Task RefreshMediaTypeAsync()
@@ -75,8 +75,8 @@ internal static class TabFileUndelete
             if (root.IsDisposed) return;
             lblMediaType.Text = mediaType switch
             {
-                DriveMediaType.Ssd => Strings.T("💽 SSD - Dò sâu gần như vô ích do TRIM, chỉ nên dùng Recycle Bin/VSS", "💽 SSD - Deep scan is mostly useless due to TRIM; use Recycle Bin/VSS instead"),
-                DriveMediaType.Hdd => Strings.T("💿 HDD - Có thể dùng Dò sâu nếu Recycle Bin/VSS không có", "💿 HDD - Deep scan is viable if Recycle Bin/VSS don't have it"),
+                DriveMediaType.Ssd => Strings.T("• SSD - Dò sâu gần như vô ích do TRIM, chỉ nên dùng Recycle Bin/VSS", "• SSD - Deep scan is mostly useless due to TRIM; use Recycle Bin/VSS instead"),
+                DriveMediaType.Hdd => Strings.T("● HDD - Có thể dùng Dò sâu nếu Recycle Bin/VSS không có", "● HDD - Deep scan is viable if Recycle Bin/VSS don't have it"),
                 _ => Strings.T("❔ Không xác định được loại ổ đĩa", "❔ Could not determine drive type"),
             };
             lblMediaType.ForeColor = mediaType == DriveMediaType.Ssd ? Theme.Danger : Theme.MutedText;
@@ -91,9 +91,9 @@ internal static class TabFileUndelete
         contentHost.Controls.Add(pageVss);
         contentHost.Controls.Add(pageRecycleBin);
 
-        var btnTabBin = Button(Strings.T("🗑 Recycle Bin", "🗑 Recycle Bin"), ButtonKind.Primary);
-        var btnTabVss = Button(Strings.T("🕐 Previous Versions (VSS)", "🕐 Previous Versions (VSS)"));
-        var btnTabCarve = Button(Strings.T("🔎 Dò sâu (HDD)", "🔎 Deep Scan (HDD)"));
+        var btnTabBin = Button(Strings.T("✕ Recycle Bin", "✕ Recycle Bin"), ButtonKind.Primary);
+        var btnTabVss = Button(Strings.T("• Previous Versions (VSS)", "• Previous Versions (VSS)"));
+        var btnTabCarve = Button(Strings.T("• Dò sâu (HDD)", "• Deep Scan (HDD)"));
         var subNav = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 0, 0, 8) };
         subNav.Controls.AddRange(new Control[] { btnTabBin, btnTabVss, btnTabCarve });
 
@@ -136,8 +136,8 @@ internal static class TabFileUndelete
         StyleGridHeaders(gridBin);
         var binItems = new List<RecycleBinItem>();
 
-        var btnRefreshBin = Button(Strings.T("🔄 Làm mới", "🔄 Refresh"));
-        var btnRestoreBin = Button(Strings.T("↩️ Khôi phục", "↩️ Restore"), ButtonKind.Primary, enabled: false);
+        var btnRefreshBin = Button(Strings.T("↻ Làm mới", "↻ Refresh"));
+        var btnRestoreBin = Button(Strings.T("↩ Khôi phục", "↩ Restore"), ButtonKind.Primary, enabled: false);
         var binToolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 0, 0, 8) };
         binToolbar.Controls.AddRange(new Control[] { btnRefreshBin, btnRestoreBin });
 
@@ -192,7 +192,7 @@ internal static class TabFileUndelete
             ForeColor = Theme.TitleText,
             PlaceholderText = Strings.T(@"Đường dẫn tương đối, vd: Users\Ten\Documents", @"Relative path, e.g. Users\Name\Documents"),
         };
-        var btnBrowseVss = Button(Strings.T("📂 Liệt kê", "📂 List"));
+        var btnBrowseVss = Button(Strings.T("■ Liệt kê", "■ List"));
         var vssPathBar = new Panel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(0, 0, 0, 6) };
         btnBrowseVss.Dock = DockStyle.Right;
         vssPathBar.Controls.Add(txtRelPath);
@@ -218,7 +218,7 @@ internal static class TabFileUndelete
         gridVss.DataError += (_, e) => e.ThrowException = false;
         StyleGridHeaders(gridVss);
 
-        var btnRestoreVss = Button(Strings.T("↩️ Khôi phục file đã chọn vào...", "↩️ Restore selected to..."), ButtonKind.Primary, enabled: false);
+        var btnRestoreVss = Button(Strings.T("↩ Khôi phục file đã chọn vào...", "↩ Restore selected to..."), ButtonKind.Primary, enabled: false);
         var vssBottomBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 6, 0, 0) };
         vssBottomBar.Controls.Add(btnRestoreVss);
 
@@ -240,8 +240,8 @@ internal static class TabFileUndelete
             else
             {
                 lblVssStatus.Text = Strings.T(
-                    "ℹ️ Ổ này chưa có bản Shadow Copy (Previous Versions) nào. Thử tạo điểm khôi phục ở tab \"Điểm khôi phục\" trước, hoặc bật System Protection.",
-                    "ℹ️ This drive has no Shadow Copy (Previous Versions) snapshots yet. Try creating a restore point in the \"System Restore\" tab first, or enable System Protection.");
+                    "i Ổ này chưa có bản Shadow Copy (Previous Versions) nào. Thử tạo điểm khôi phục ở tab \"Điểm khôi phục\" trước, hoặc bật System Protection.",
+                    "i This drive has no Shadow Copy (Previous Versions) snapshots yet. Try creating a restore point in the \"System Restore\" tab first, or enable System Protection.");
                 lblVssStatus.Visible = true;
             }
         }
@@ -306,8 +306,8 @@ internal static class TabFileUndelete
             ForeColor = Theme.Danger,
             AutoEllipsis = true,
             Text = Strings.T(
-                "⚠️ Quét toàn bộ ổ đĩa ở mức sector, có thể mất rất lâu (hàng giờ với ổ lớn). Chỉ dùng cho HDD - SSD có TRIM nên gần như không khôi phục được gì. File tìm được có thể không nguyên vẹn 100%.",
-                "⚠️ Scans the whole drive at the sector level and can take hours on large drives. Only useful on HDDs - SSD TRIM means almost nothing is recoverable. Recovered files may not be 100% intact."),
+                "! Quét toàn bộ ổ đĩa ở mức sector, có thể mất rất lâu (hàng giờ với ổ lớn). Chỉ dùng cho HDD - SSD có TRIM nên gần như không khôi phục được gì. File tìm được có thể không nguyên vẹn 100%.",
+                "! Scans the whole drive at the sector level and can take hours on large drives. Only useful on HDDs - SSD TRIM means almost nothing is recoverable. Recovered files may not be 100% intact."),
         };
 
         var chkJpg = CheckBox("JPG", true);
@@ -318,7 +318,7 @@ internal static class TabFileUndelete
         typesBar.Controls.AddRange(new Control[] { chkJpg, chkPng, chkPdf, chkZip });
 
         var txtOutFolder = new Guna2TextBox { Dock = DockStyle.Fill, ReadOnly = true, ForeColor = Theme.TitleText, PlaceholderText = Strings.T("Chưa chọn thư mục lưu kết quả...", "No output folder selected...") };
-        var btnPickOutFolder = Button(Strings.T("📁 Chọn thư mục lưu", "📁 Pick Output Folder"));
+        var btnPickOutFolder = Button(Strings.T("■ Chọn thư mục lưu", "■ Pick Output Folder"));
         var outFolderBar = new Panel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(0, 0, 0, 8) };
         btnPickOutFolder.Dock = DockStyle.Right;
         outFolderBar.Controls.Add(txtOutFolder);

@@ -53,9 +53,9 @@ internal static class TabOneClick
             return (chk, badge);
         }
 
-        var (chkReg, badgeReg) = AddModuleRow(modulesCard, "🗂️ Registry Cleaner (MUI Cache, App Paths, SharedDLLs, Unused Software)", 16);
-        var (chkTracks, badgeTracks) = AddModuleRow(modulesCard, "👁️ Tracks Eraser (Windows Recent, Browser History/Cache, Plug-in MRU)", 60);
-        var (chkTemp, badgeTemp) = AddModuleRow(modulesCard, "🗑️ " + Strings.T("Dọn file tạm (Temp hệ thống/người dùng, Cache trình duyệt & ứng dụng)", "Temporary Files Cleaner (System/User Temp, Browser & App Cache)"), 104);
+        var (chkReg, badgeReg) = AddModuleRow(modulesCard, "• Registry Cleaner (MUI Cache, App Paths, SharedDLLs, Unused Software)", 16);
+        var (chkTracks, badgeTracks) = AddModuleRow(modulesCard, "• Tracks Eraser (Windows Recent, Browser History/Cache, Plug-in MRU)", 60);
+        var (chkTemp, badgeTemp) = AddModuleRow(modulesCard, "✕ " + Strings.T("Dọn file tạm (Temp hệ thống/người dùng, Cache trình duyệt & ứng dụng)", "Temporary Files Cleaner (System/User Temp, Browser & App Cache)"), 104);
 
         var actionBar = new FlowLayoutPanel
         {
@@ -64,9 +64,9 @@ internal static class TabOneClick
             FlowDirection = FlowDirection.LeftToRight,
             Padding = new Padding(0, 10, 0, 6)
         };
-        var btnScan = Button("🔍 Scan for Issues", ButtonKind.Primary);
+        var btnScan = Button("• Scan for Issues", ButtonKind.Primary);
         btnScan.Size = new Size(170, 38);
-        var btnRepair = Button("🔧 Repair Problems", ButtonKind.Danger, enabled: false);
+        var btnRepair = Button("⚙ Repair Problems", ButtonKind.Danger, enabled: false);
         btnRepair.Size = new Size(170, 38);
         actionBar.Controls.AddRange(new Control[] { btnScan, btnRepair });
 
@@ -260,7 +260,7 @@ internal static class TabOneClick
             Margin = new Padding(0, 0, 0, 12),
         };
 
-        var lblTitle = CardTitle(Strings.T("💯 Điểm sức khỏe hệ thống", "💯 System Health Score"));
+        var lblTitle = CardTitle(Strings.T("• Điểm sức khỏe hệ thống", "• System Health Score"));
 
         var scorePanel = new Panel { Dock = DockStyle.Left, Width = 110, Padding = new Padding(6, 2, 6, 8) };
         var lblScore = new Label
@@ -282,7 +282,7 @@ internal static class TabOneClick
             Margin = new Padding(0, 2, 0, 0),
             TextAlign = ContentAlignment.MiddleCenter,
         };
-        var btnRefresh = Button(Strings.T("🔄 Làm mới", "🔄 Refresh"));
+        var btnRefresh = Button(Strings.T("↻ Làm mới", "↻ Refresh"));
         btnRefresh.Dock = DockStyle.Top;
         btnRefresh.Height = 24;
         var btnSpacer = new Panel { Dock = DockStyle.Top, Height = 2 };
@@ -301,10 +301,10 @@ internal static class TabOneClick
             };
         }
 
-        var lblRam = MiniBar(Strings.T("🧠 RAM", "🧠 RAM"));
-        var lblDisk = MiniBar(Strings.T("💾 Ổ đĩa", "💾 Disk"));
-        var lblStartup = MiniBar(Strings.T("🚀 Khởi động", "🚀 Startup"));
-        var lblServices = MiniBar(Strings.T("🛠️ Service", "🛠️ Services"));
+        var lblRam = MiniBar(Strings.T("■ RAM", "■ RAM"));
+        var lblDisk = MiniBar(Strings.T("■ Ổ đĩa", "■ Disk"));
+        var lblStartup = MiniBar(Strings.T("► Khởi động", "► Startup"));
+        var lblServices = MiniBar(Strings.T("⚙ Service", "⚙ Services"));
 
         var detailPanel = new Panel { Dock = DockStyle.Left, Width = 170, Padding = new Padding(12, 0, 0, 0) };
         StackTop(detailPanel, lblRam, lblDisk, lblStartup, lblServices);
@@ -341,10 +341,10 @@ internal static class TabOneClick
             lblScore.ForeColor = color;
             lblScoreCaption.Text = caption;
 
-            lblRam.Text = Strings.T($"🧠 RAM: {report.RamUsedPercent}% đang dùng", $"🧠 RAM: {report.RamUsedPercent}% used");
-            lblDisk.Text = Strings.T($"💾 Ổ đĩa: {report.DiskFreePercent:F0}% trống", $"💾 Disk: {report.DiskFreePercent:F0}% free");
-            lblStartup.Text = Strings.T($"🚀 Khởi động: {report.StartupEnabledCount} mục", $"🚀 Startup: {report.StartupEnabledCount} items");
-            lblServices.Text = Strings.T($"🛠️ Service: {report.ServicesOptimizable} chưa tối ưu", $"🛠️ Services: {report.ServicesOptimizable} unoptimized");
+            lblRam.Text = Strings.T($"■ RAM: {report.RamUsedPercent}% đang dùng", $"■ RAM: {report.RamUsedPercent}% used");
+            lblDisk.Text = Strings.T($"■ Ổ đĩa: {report.DiskFreePercent:F0}% trống", $"■ Disk: {report.DiskFreePercent:F0}% free");
+            lblStartup.Text = Strings.T($"► Khởi động: {report.StartupEnabledCount} mục", $"► Startup: {report.StartupEnabledCount} items");
+            lblServices.Text = Strings.T($"⚙ Service: {report.ServicesOptimizable} chưa tối ưu", $"⚙ Services: {report.ServicesOptimizable} unoptimized");
 
             tipsBox.Text = string.Join(Environment.NewLine, report.Tips.Select(t => "• " + t));
 

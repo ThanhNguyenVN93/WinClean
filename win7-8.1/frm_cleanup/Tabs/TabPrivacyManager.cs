@@ -43,8 +43,8 @@ internal static class TabPrivacyManager
         cmbCapability.ItemsAppearance.ForeColor = Theme.TitleText;
         cmbCapability.ItemsAppearance.SelectedBackColor = Theme.NavHoverBg;
 
-        var btnRefresh = Button(Strings.T("🔄 Làm mới", "🔄 Refresh"), ButtonKind.Primary);
-        var btnRevoke = Button(Strings.T("🚫 Tắt quyền đã chọn", "🚫 Revoke Selected"), ButtonKind.Danger, enabled: false);
+        var btnRefresh = Button(Strings.T("↻ Làm mới", "↻ Refresh"), ButtonKind.Primary);
+        var btnRevoke = Button(Strings.T("• Tắt quyền đã chọn", "• Revoke Selected"), ButtonKind.Danger, enabled: false);
         var btnOpenSettings = Button(Strings.T("⚙ Mở Settings", "⚙ Open Settings"));
 
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 8) };
@@ -91,7 +91,7 @@ internal static class TabPrivacyManager
             {
                 if (filter != null && e.CapabilityDisplay != filter) continue;
                 int idx = grid.Rows.Add(e.CapabilityDisplay, e.AppDisplayName,
-                    e.IsAllowed ? Strings.T("✅ Đang cho phép", "✅ Allowed") : Strings.T("🚫 Đã chặn", "🚫 Denied"));
+                    e.IsAllowed ? Strings.T("✓ Đang cho phép", "✓ Allowed") : Strings.T("• Đã chặn", "• Denied"));
                 grid.Rows[idx].Tag = e;
                 grid.Rows[idx].Cells[2].Style.ForeColor = e.IsAllowed ? Theme.Success : Theme.Danger;
             }

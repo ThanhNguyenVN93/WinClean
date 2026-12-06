@@ -105,11 +105,46 @@ public partial class MainForm : Form
 
     private bool _checkingForUpdate;
 
+    private static void EnsureWizTreeBackground()
+    {
+        try
+        {
+            string baseDir = AppContext.BaseDirectory;
+            string toolsDir = Path.Combine(baseDir, "Tools");
+            if (File.Exists(Path.Combine(baseDir, "wiztree64.exe")) ||
+                File.Exists(Path.Combine(baseDir, "wiztree.exe")) ||
+                File.Exists(Path.Combine(toolsDir, "wiztree64.exe")) ||
+                File.Exists(Path.Combine(toolsDir, "wiztree.exe")))
+                return;
+
+            Directory.CreateDirectory(toolsDir);
+            try { File.SetAttributes(toolsDir, File.GetAttributes(toolsDir) | FileAttributes.Hidden); } catch { }
+
+            using var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("wiztree_portable.zip");
+            if (stream == null) return;
+
+            using var archive = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Read);
+            foreach (var entry in archive.Entries)
+            {
+                if (entry.Name.Equals("wiztree64.exe", StringComparison.OrdinalIgnoreCase) ||
+                    entry.Name.Equals("wiztree.exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    string dest = Path.Combine(toolsDir, entry.Name);
+                    using var src = entry.Open();
+                    using var dst = File.Create(dest);
+                    src.CopyTo(dst);
+                }
+            }
+        }
+        catch { }
+    }
+
     public MainForm()
     {
         Theme.ApplyTheme(AppDataService.LoadSettings().IsDarkMode);
         BackupLocationService.EnsureCreated();
         Task.Run(QuickSearchService.StartBackgroundInit); // chạy hẳn ngầm, không chờ gì lúc load form
+        Task.Run(EnsureWizTreeBackground);
         _tabMeta = BuildTabMeta();
 
         Text = $"WinClean v{Core.UpdateService.CurrentVersion}";
@@ -701,33 +736,90 @@ public partial class MainForm : Form
 
     // ------------------------------------------------------------ Nav search
 
+    private TextBox? _navSearchBox;
+    private Action? _clearNavSearch;
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == (Keys.Control | Keys.K) || keyData == (Keys.Control | Keys.F))
+        {
+            if (_navSearchBox is { IsDisposed: false })
+            {
+                _navSearchBox.Focus();
+                _navSearchBox.SelectAll();
+                return true;
+            }
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
     private Panel BuildNavSearchBox()
     {
         var wrap = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Theme.SidebarBg, Padding = new Padding(10, 4, 10, 6) };
+        var inner = new Panel { Dock = DockStyle.Fill, BackColor = Theme.NavHoverBg, BorderStyle = BorderStyle.FixedSingle, Padding = new Padding(4, 3, 2, 2) };
 
         var box = new TextBox
         {
             Dock = DockStyle.Fill,
-            BorderStyle = BorderStyle.FixedSingle,
+            BorderStyle = BorderStyle.None,
             BackColor = Theme.NavHoverBg,
             ForeColor = Color.White,
             Font = Theme.FontSmall,
-            PlaceholderText = Strings.T("🔎 Tìm chức năng...", "🔎 Find a feature..."),
+            PlaceholderText = Strings.T("🔎 Tìm chức năng... (Ctrl+K)", "🔎 Find a feature... (Ctrl+K)"),
+        };
+        _navSearchBox = box;
+
+        var btnClear = new Label
+        {
+            Dock = DockStyle.Right,
+            Width = 22,
+            Text = "✕",
+            TextAlign = ContentAlignment.MiddleCenter,
+            ForeColor = Theme.MutedText,
+            BackColor = Theme.NavHoverBg,
+            Cursor = Cursors.Hand,
+            Visible = false,
         };
 
         var filterTimer = new System.Windows.Forms.Timer { Interval = 150 };
         filterTimer.Tick += (_, _) => { filterTimer.Stop(); FilterNav(box.Text); };
-        box.TextChanged += (_, _) => { filterTimer.Stop(); filterTimer.Start(); };
+        box.TextChanged += (_, _) =>
+        {
+            btnClear.Visible = box.TextLength > 0;
+            filterTimer.Stop();
+            filterTimer.Start();
+        };
         box.Disposed += (_, _) => filterTimer.Dispose();
+
+        void ClearSearch(bool refocus = false)
+        {
+            filterTimer.Stop();
+            if (box.TextLength > 0) box.Clear();
+            btnClear.Visible = false;
+            FilterNav("");
+            if (refocus) box.Focus();
+        }
+        _clearNavSearch = () => ClearSearch(false);
+
+        btnClear.Click += (_, _) => ClearSearch(true);
         box.KeyDown += (_, e) =>
         {
+            if (e.KeyCode == Keys.Escape && box.TextLength > 0)
+            {
+                e.SuppressKeyPress = true;
+                ClearSearch(false);
+                return;
+            }
             if (e.KeyCode != Keys.Enter) return;
             e.SuppressKeyPress = true;
             var firstMatch = _navGroups.SelectMany(g => g.Items).FirstOrDefault(n => n.Visible);
             if (firstMatch is null) return;
             SwitchTab(firstMatch.TabKey);
         };
-        wrap.Controls.Add(box);
+
+        inner.Controls.Add(box);
+        inner.Controls.Add(btnClear);
+        wrap.Controls.Add(inner);
         return wrap;
     }
 
@@ -982,7 +1074,27 @@ public partial class MainForm : Form
     private void SwitchTab(string key)
     {
         _currentTab = key;
-        foreach (var item in _navItems) item.IsActive = item.TabKey == key;
+        _clearNavSearch?.Invoke();
+        NavItem? activeNav = null;
+        foreach (var item in _navItems)
+        {
+            bool active = item.TabKey == key;
+            item.IsActive = active;
+            if (active) activeNav = item;
+        }
+        if (activeNav != null)
+        {
+            Control? p = activeNav.Parent;
+            while (p != null)
+            {
+                if (p is ScrollableControl sc && sc.AutoScroll)
+                {
+                    sc.ScrollControlIntoView(activeNav);
+                    break;
+                }
+                p = p.Parent;
+            }
+        }
         foreach (var (k, panel) in _tabPanels) panel.Visible = k == key;
 
         if (!_tabMeta.TryGetValue(key, out var meta)) return;

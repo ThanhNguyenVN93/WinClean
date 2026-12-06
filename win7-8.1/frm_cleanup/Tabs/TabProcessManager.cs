@@ -20,8 +20,8 @@ internal static class TabProcessManager
         {
             Dock = DockStyle.Top,
             Text = Strings.T(
-                "Xem danh sách tiến trình đang chạy, % CPU và RAM đang dùng — kết thúc tiến trình bị treo hoặc chiếm nhiều tài nguyên. Cẩn thận với tiến trình hệ thống (đánh dấu ⚠️).",
-                "View running processes with CPU% and memory usage — end a frozen or resource-heavy process. Be careful with system processes (marked ⚠️)."),
+                "Xem danh sách tiến trình đang chạy, % CPU và RAM đang dùng — kết thúc tiến trình bị treo hoặc chiếm nhiều tài nguyên. Cẩn thận với tiến trình hệ thống (đánh dấu !).",
+                "View running processes with CPU% and memory usage — end a frozen or resource-heavy process. Be careful with system processes (marked !)."),
             Font = Theme.FontSmall,
             ForeColor = Theme.MutedText,
             Height = 36,
@@ -35,7 +35,7 @@ internal static class TabProcessManager
             PlaceholderText = Strings.T("Tìm theo tên tiến trình...", "Filter by process name..."),
             ForeColor = Theme.TitleText,
         };
-        var btnRefresh = Button(Strings.T("🔄 Làm mới", "🔄 Refresh"), ButtonKind.Primary);
+        var btnRefresh = Button(Strings.T("↻ Làm mới", "↻ Refresh"), ButtonKind.Primary);
         var btnKill = Button(Strings.T("⛔ Kết thúc tiến trình", "⛔ End Process"), ButtonKind.Danger, enabled: false);
 
         var searchBar = new Panel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(0, 0, 0, 8) };
@@ -117,7 +117,7 @@ internal static class TabProcessManager
                 if (!string.IsNullOrEmpty(filter) && p.Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0)
                     continue;
 
-                string name = p.IsCritical ? $"⚠️ {p.Name}" : p.Name;
+                string name = p.IsCritical ? $"! {p.Name}" : p.Name;
                 int idx = grid.Rows.Add(false, name, p.Id, p.CpuPercent.ToString("0.0"), $"{p.WorkingSetBytes / (1024 * 1024):N0} MB", p.Path);
                 grid.Rows[idx].Tag = p;
             }

@@ -41,7 +41,7 @@ internal static class TabEmptyFolderFinder
             FillColor = Theme.CardBg,
             BorderColor = Theme.CardBorder,
         };
-        var btnBrowse = Button(Strings.T("📁 Chọn thư mục", "📁 Pick Folder"));
+        var btnBrowse = Button(Strings.T("■ Chọn thư mục", "■ Pick Folder"));
         var pathBar = new Panel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(0, 0, 0, 8) };
         btnBrowse.Dock = DockStyle.Right;
         var spacer1 = new Panel { Dock = DockStyle.Right, Width = 10 };
@@ -49,9 +49,9 @@ internal static class TabEmptyFolderFinder
         pathBar.Controls.Add(spacer1);
         pathBar.Controls.Add(btnBrowse);
 
-        var btnScan = Button(Strings.T("🔍 Quét", "🔍 Scan"), ButtonKind.Primary);
+        var btnScan = Button(Strings.T("• Quét", "• Scan"), ButtonKind.Primary);
         var btnStop = Button(Strings.T("⛔ Dừng", "⛔ Stop"), ButtonKind.Danger, enabled: false);
-        var btnDeleteSelected = Button(Strings.T("🗑️ Xóa đã chọn", "🗑️ Delete Selected"), ButtonKind.Danger, enabled: false);
+        var btnDeleteSelected = Button(Strings.T("✕ Xóa đã chọn", "✕ Delete Selected"), ButtonKind.Danger, enabled: false);
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 8) };
         toolbar.Controls.AddRange(new Control[] { btnScan, btnStop, btnDeleteSelected });
 

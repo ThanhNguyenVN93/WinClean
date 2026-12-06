@@ -16,10 +16,10 @@ internal static class TabRestore
     {
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
 
-        var btnRestore = Button(Strings.T("↩️ Khôi phục mục đã chọn", "↩️ Restore Selected"), ButtonKind.Primary);
-        var btnDelete = Button(Strings.T("🗑 Xóa bản sao lưu", "🗑 Delete Backup"), ButtonKind.Danger);
-        var btnRefresh = Button(Strings.T("🔄 Làm mới", "🔄 Refresh"));
-        var btnOpenFolder = Button(Strings.T("📂 Mở thư mục sao lưu", "📂 Open Backups Folder"));
+        var btnRestore = Button(Strings.T("↩ Khôi phục mục đã chọn", "↩ Restore Selected"), ButtonKind.Primary);
+        var btnDelete = Button(Strings.T("✕ Xóa bản sao lưu", "✕ Delete Backup"), ButtonKind.Danger);
+        var btnRefresh = Button(Strings.T("↻ Làm mới", "↻ Refresh"));
+        var btnOpenFolder = Button(Strings.T("■ Mở thư mục sao lưu", "■ Open Backups Folder"));
 
         var toolbar = new FlowLayoutPanel
         {

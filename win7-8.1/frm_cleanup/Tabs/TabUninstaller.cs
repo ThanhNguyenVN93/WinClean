@@ -24,7 +24,7 @@ internal static class TabUninstaller
             FillColor = Theme.CardBg,
             BorderColor = Theme.CardBorder,
         };
-        var btnRefresh = Button(Strings.T("🔄 Làm mới", "🔄 Refresh"));
+        var btnRefresh = Button(Strings.T("↻ Làm mới", "↻ Refresh"));
 
         var searchBar = new Panel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(0, 0, 0, 8) };
         btnRefresh.Dock = DockStyle.Right;
@@ -33,11 +33,11 @@ internal static class TabUninstaller
         searchBar.Controls.Add(spacerSearchBtn);
         searchBar.Controls.Add(btnRefresh);
 
-        var btnUninstall = Button(Strings.T("🗑 Gỡ cài đặt", "🗑 Uninstall"), ButtonKind.Primary);
-        var btnScanLeftover = Button(Strings.T("🔍 Quét phần sót lại", "🔍 Scan Leftovers"));
-        var btnScanByName = Button(Strings.T("🔎 Quét theo tên...", "🔎 Scan by Name..."));
-        var btnForceRemove = Button(Strings.T("💣 Gỡ bỏ cưỡng chế", "💣 Force Remove"), ButtonKind.Danger);
-        var btnOpenLocation = Button(Strings.T("📂 Mở vị trí", "📂 Open Location"));
+        var btnUninstall = Button(Strings.T("✕ Gỡ cài đặt", "✕ Uninstall"), ButtonKind.Primary);
+        var btnScanLeftover = Button(Strings.T("• Quét phần sót lại", "• Scan Leftovers"));
+        var btnScanByName = Button(Strings.T("• Quét theo tên...", "• Scan by Name..."));
+        var btnForceRemove = Button(Strings.T("• Gỡ bỏ cưỡng chế", "• Force Remove"), ButtonKind.Danger);
+        var btnOpenLocation = Button(Strings.T("■ Mở vị trí", "■ Open Location"));
 
         var toolbar = new FlowLayoutPanel
         {
@@ -404,7 +404,7 @@ internal static class TabUninstaller
             list.Items.Add(prefix + item.Path, true);
         }
 
-        var btnDelete = Button(Strings.T("🗑 Xóa mục đã chọn", "🗑 Delete Selected"), ButtonKind.Danger);
+        var btnDelete = Button(Strings.T("✕ Xóa mục đã chọn", "✕ Delete Selected"), ButtonKind.Danger);
         var btnClose = Button(Strings.T("Đóng", "Close"));
         var footer = new FlowLayoutPanel
         {

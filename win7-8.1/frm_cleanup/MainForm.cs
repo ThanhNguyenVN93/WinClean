@@ -15,57 +15,57 @@ public partial class MainForm : Form
     private Dictionary<string, TabMeta> BuildTabMeta() => new()
     {
         ["oneclick"] = new("⚡", Strings.T("Bảo trì 1-Click", "1-Click Maintenance"), Strings.T("Quét và sửa chữa hệ thống chỉ với một lần bấm", "Scan and repair your system in one click")),
-        ["registry"] = new("🗂️", Strings.T("Dọn dẹp Registry", "Registry Cleaner"), Strings.T("Quét và sửa các khóa registry lỗi", "Scan and fix invalid registry entries")),
-        ["tracks"] = new("👁️", Strings.T("Xóa dấu vết", "Tracks Eraser"), Strings.T("Xóa lịch sử trình duyệt, Windows và ứng dụng", "Erase Windows, browser, and app activity tracks")),
-        ["temp"] = new("🗑️", Strings.T("Dọn file tạm", "Temporary Files Cleaner"), Strings.T("Dọn file tạm, cache trình duyệt và ứng dụng", "Clean temporary files and caches")),
-        ["duplicates"] = new("🧩", Strings.T("Tìm file trùng lặp", "Duplicate File Finder"), Strings.T("Tìm và xóa các file trùng lặp để giải phóng dung lượng", "Find and remove duplicate files to free up disk space")),
-        ["largefiles"] = new("🪨", Strings.T("Tìm file dung lượng lớn", "Large File Finder"), Strings.T("Tìm các file nặng chiếm nhiều dung lượng ổ cứng", "Find large files taking up disk space")),
-        ["browsercleaner"] = new("🧽", Strings.T("Dọn trình duyệt nâng cao", "Advanced Browser Cleanup"), Strings.T("Dọn Cache, Cookie, Lịch sử, Tự động điền trên mọi profile trình duyệt", "Clean Cache, Cookies, History, and Autofill across all browser profiles")),
-        ["diskanalyzer"] = new("🧩", Strings.T("Phân tích dung lượng ổ đĩa", "Disk Space Analyzer"), Strings.T("Quét ổ đĩa, vẽ treemap theo dung lượng kiểu TreeSize để tìm chỗ chiếm đĩa", "Scan a drive and draw a TreeSize-style treemap to find what's taking up space")),
-        ["optimizer"] = new("🧰", Strings.T("Tổng quan Tối ưu", "Optimizer Overview"), Strings.T("Danh sách các công cụ tối ưu hóa hệ thống", "A grid of all system optimization tools")),
-        ["startup"] = new("🚀", Strings.T("Khởi động cùng Win", "Startup Manager"), Strings.T("Quản lý ứng dụng tự chạy khi mở Windows, kèm mức ảnh hưởng", "Manage apps that run on Windows startup, with impact rating")),
-        ["contextmenu"] = new("🖱️", Strings.T("Dọn Menu chuột phải", "Context Menu Cleaner"), Strings.T("Dọn các mục rác trong menu chuột phải do phần mềm cũ để lại", "Clean up leftover right-click context menu entries from old software")),
-        ["autoruns"] = new("🧬", Strings.T("Autoruns nâng cao", "Advanced Autoruns"), Strings.T("Gộp Run key, Dịch vụ, Lịch tác vụ, Menu chuột phải vào 1 bảng kèm trạng thái chữ ký số", "Combines Run keys, Services, Scheduled Tasks, and Shell Extensions into one table with signature status")),
-        ["gamemode"] = new("🎮", Strings.T("Chế độ Game/Hiệu năng", "Game/Performance Mode"), Strings.T("Chuyển nhanh giữa Power Plan Hiệu năng cao và Cân bằng", "Quickly switch between High Performance and Balanced power plans")),
-        ["memory"] = new("🧠", Strings.T("Tối ưu RAM", "Memory Optimizer"), Strings.T("Giải phóng bộ nhớ đệm RAM đang dư thừa", "Optimize and free unused RAM working sets")),
-        ["tools"] = new("🔗", Strings.T("Sửa Shortcut lỗi", "Shortcut Fixer"), Strings.T("Quét và xóa các shortcut bị hỏng trên Desktop / Start Menu", "Scan and remove broken shortcuts on Desktop / Start Menu")),
-        ["network"] = new("🌐", Strings.T("Tối ưu Mạng", "Network Optimizer"), Strings.T("Làm mới DNS, reset Winsock/TCP-IP, đổi DNS nhanh", "Flush DNS, reset Winsock/TCP-IP, quickly switch DNS")),
-        ["services"] = new("🛠️", Strings.T("Tối ưu Dịch vụ", "Service Optimizer"), Strings.T("Quản lý và tắt các Windows Service không cần thiết", "Manage and disable unnecessary Windows Services")),
-        ["boottime"] = new("⏱️", Strings.T("Phân tích khởi động", "Boot Time Analyzer"), Strings.T("Phân tích xu hướng thời gian khởi động Windows", "Analyze Windows boot time trends")),
-        ["scheduledtasks"] = new("📅", Strings.T("Lịch tác vụ", "Task Scheduler"), Strings.T("Quản lý và tắt các tác vụ lên lịch không cần thiết", "Manage and disable unnecessary scheduled tasks")),
-        ["uninstaller"] = new("💣", Strings.T("Gỡ cài đặt nâng cao", "Advanced Uninstaller"), Strings.T("Gỡ ứng dụng, cưỡng chế xóa và quét phần sót lại", "Uninstall apps, force remove, and scan for leftovers")),
-        ["fontmanager"] = new("🔤", Strings.T("Quản lý Font", "Font Manager"), Strings.T("Liệt kê font đã cài và gỡ font trùng lặp", "List installed fonts and remove duplicates")),
-        ["filelockfinder"] = new("🔓", Strings.T("Tìm file bị khóa", "File Lock Finder"), Strings.T("Tìm tiến trình đang giữ 1 file/thư mục không xóa/mở được, đóng nó để giải phóng", "Find which process is holding a file/folder you can't delete or open, and close it")),
+        ["registry"] = new("•", Strings.T("Dọn dẹp Registry", "Registry Cleaner"), Strings.T("Quét và sửa các khóa registry lỗi", "Scan and fix invalid registry entries")),
+        ["tracks"] = new("•", Strings.T("Xóa dấu vết", "Tracks Eraser"), Strings.T("Xóa lịch sử trình duyệt, Windows và ứng dụng", "Erase Windows, browser, and app activity tracks")),
+        ["temp"] = new("✕", Strings.T("Dọn file tạm", "Temporary Files Cleaner"), Strings.T("Dọn file tạm, cache trình duyệt và ứng dụng", "Clean temporary files and caches")),
+        ["duplicates"] = new("•", Strings.T("Tìm file trùng lặp", "Duplicate File Finder"), Strings.T("Tìm và xóa các file trùng lặp để giải phóng dung lượng", "Find and remove duplicate files to free up disk space")),
+        ["largefiles"] = new("•", Strings.T("Tìm file dung lượng lớn", "Large File Finder"), Strings.T("Tìm các file nặng chiếm nhiều dung lượng ổ cứng", "Find large files taking up disk space")),
+        ["browsercleaner"] = new("•", Strings.T("Dọn trình duyệt nâng cao", "Advanced Browser Cleanup"), Strings.T("Dọn Cache, Cookie, Lịch sử, Tự động điền trên mọi profile trình duyệt", "Clean Cache, Cookies, History, and Autofill across all browser profiles")),
+        ["diskanalyzer"] = new("•", Strings.T("Phân tích dung lượng ổ đĩa", "Disk Space Analyzer"), Strings.T("Quét ổ đĩa, vẽ treemap theo dung lượng kiểu TreeSize để tìm chỗ chiếm đĩa", "Scan a drive and draw a TreeSize-style treemap to find what's taking up space")),
+        ["optimizer"] = new("•", Strings.T("Tổng quan Tối ưu", "Optimizer Overview"), Strings.T("Danh sách các công cụ tối ưu hóa hệ thống", "A grid of all system optimization tools")),
+        ["startup"] = new("►", Strings.T("Khởi động cùng Win", "Startup Manager"), Strings.T("Quản lý ứng dụng tự chạy khi mở Windows, kèm mức ảnh hưởng", "Manage apps that run on Windows startup, with impact rating")),
+        ["contextmenu"] = new("►", Strings.T("Dọn Menu chuột phải", "Context Menu Cleaner"), Strings.T("Dọn các mục rác trong menu chuột phải do phần mềm cũ để lại", "Clean up leftover right-click context menu entries from old software")),
+        ["autoruns"] = new("•", Strings.T("Autoruns nâng cao", "Advanced Autoruns"), Strings.T("Gộp Run key, Dịch vụ, Lịch tác vụ, Menu chuột phải vào 1 bảng kèm trạng thái chữ ký số", "Combines Run keys, Services, Scheduled Tasks, and Shell Extensions into one table with signature status")),
+        ["gamemode"] = new("►", Strings.T("Chế độ Game/Hiệu năng", "Game/Performance Mode"), Strings.T("Chuyển nhanh giữa Power Plan Hiệu năng cao và Cân bằng", "Quickly switch between High Performance and Balanced power plans")),
+        ["memory"] = new("■", Strings.T("Tối ưu RAM", "Memory Optimizer"), Strings.T("Giải phóng bộ nhớ đệm RAM đang dư thừa", "Optimize and free unused RAM working sets")),
+        ["tools"] = new("•", Strings.T("Sửa Shortcut lỗi", "Shortcut Fixer"), Strings.T("Quét và xóa các shortcut bị hỏng trên Desktop / Start Menu", "Scan and remove broken shortcuts on Desktop / Start Menu")),
+        ["network"] = new("●", Strings.T("Tối ưu Mạng", "Network Optimizer"), Strings.T("Làm mới DNS, reset Winsock/TCP-IP, đổi DNS nhanh", "Flush DNS, reset Winsock/TCP-IP, quickly switch DNS")),
+        ["services"] = new("⚙", Strings.T("Tối ưu Dịch vụ", "Service Optimizer"), Strings.T("Quản lý và tắt các Windows Service không cần thiết", "Manage and disable unnecessary Windows Services")),
+        ["boottime"] = new("•", Strings.T("Phân tích khởi động", "Boot Time Analyzer"), Strings.T("Phân tích xu hướng thời gian khởi động Windows", "Analyze Windows boot time trends")),
+        ["scheduledtasks"] = new("■", Strings.T("Lịch tác vụ", "Task Scheduler"), Strings.T("Quản lý và tắt các tác vụ lên lịch không cần thiết", "Manage and disable unnecessary scheduled tasks")),
+        ["uninstaller"] = new("•", Strings.T("Gỡ cài đặt nâng cao", "Advanced Uninstaller"), Strings.T("Gỡ ứng dụng, cưỡng chế xóa và quét phần sót lại", "Uninstall apps, force remove, and scan for leftovers")),
+        ["fontmanager"] = new("•", Strings.T("Quản lý Font", "Font Manager"), Strings.T("Liệt kê font đã cài và gỡ font trùng lặp", "List installed fonts and remove duplicates")),
+        ["filelockfinder"] = new("■", Strings.T("Tìm file bị khóa", "File Lock Finder"), Strings.T("Tìm tiến trình đang giữ 1 file/thư mục không xóa/mở được, đóng nó để giải phóng", "Find which process is holding a file/folder you can't delete or open, and close it")),
         ["benchmark"] = new("⚡", Strings.T("Benchmark RAM/Ổ đĩa", "RAM/Disk Benchmark"), Strings.T("Xem RAM đang dùng, tiến trình ngốn RAM nhất và đo nhanh tốc độ đọc/ghi ổ đĩa", "View RAM usage, top RAM-hungry processes, and a quick disk read/write speed test")),
-        ["windowsupdate"] = new("🪟", Strings.T("Windows Update", "Windows Update"), Strings.T("Tạm dừng cập nhật, kiểm tra ngay và xem lịch sử các bản cập nhật đã cài", "Pause updates, check for updates now, and view installed update history")),
-        ["driverbackup"] = new("💽", Strings.T("Sao lưu Driver", "Driver Backup"), Strings.T("Quét, phân loại và sao lưu driver theo nhóm Hãng máy/Mainboard, Chipset, Khác", "Scan, classify, and back up drivers by OEM/Mainboard, Chipset, and Other groups")),
-        ["sysinfo"] = new("🖥️", Strings.T("Thông tin hệ thống", "System Information"), Strings.T("Xem CPU, RAM, Mainboard, Ổ đĩa, Màn hình, Mạng và các thiết bị khác", "View CPU, RAM, Mainboard, Drives, Display, Network, and other devices")),
-        ["checkdisk"] = new("💿", Strings.T("Kiểm tra ổ đĩa", "Check Disk"), Strings.T("Quét lỗi hệ thống file và bad sector của ổ đĩa, giống chkdsk", "Scan drives for file system errors and bad sectors, like chkdsk")),
-        ["diskhealth"] = new("❤️‍🩹", Strings.T("Sức khỏe ổ đĩa", "Disk Health"), Strings.T("Xem nhiệt độ, độ hao mòn SSD, giờ hoạt động và lỗi đọc/ghi qua SMART", "View temperature, SSD wear, power-on hours, and read/write errors via SMART")),
-        ["netmonitor"] = new("📶", Strings.T("Theo dõi băng thông", "Bandwidth Monitor"), Strings.T("Xem tốc độ mạng theo thời gian thực cho từng adapter", "View real-time network speed per adapter")),
-        ["softwarehealth"] = new("🩺", Strings.T("Kiểm tra sức khỏe phần mềm", "Software Health Check"), Strings.T("Điểm số tổng quan Windows Update, tự khởi động và chờ khởi động lại", "Overview score for Windows Update, autostart entries, and pending restart")),
+        ["windowsupdate"] = new("•", Strings.T("Windows Update", "Windows Update"), Strings.T("Tạm dừng cập nhật, kiểm tra ngay và xem lịch sử các bản cập nhật đã cài", "Pause updates, check for updates now, and view installed update history")),
+        ["driverbackup"] = new("•", Strings.T("Sao lưu Driver", "Driver Backup"), Strings.T("Quét, phân loại và sao lưu driver theo nhóm Hãng máy/Mainboard, Chipset, Khác", "Scan, classify, and back up drivers by OEM/Mainboard, Chipset, and Other groups")),
+        ["sysinfo"] = new("■", Strings.T("Thông tin hệ thống", "System Information"), Strings.T("Xem CPU, RAM, Mainboard, Ổ đĩa, Màn hình, Mạng và các thiết bị khác", "View CPU, RAM, Mainboard, Drives, Display, Network, and other devices")),
+        ["checkdisk"] = new("●", Strings.T("Kiểm tra ổ đĩa", "Check Disk"), Strings.T("Quét lỗi hệ thống file và bad sector của ổ đĩa, giống chkdsk", "Scan drives for file system errors and bad sectors, like chkdsk")),
+        ["diskhealth"] = new("♥‍•", Strings.T("Sức khỏe ổ đĩa", "Disk Health"), Strings.T("Xem nhiệt độ, độ hao mòn SSD, giờ hoạt động và lỗi đọc/ghi qua SMART", "View temperature, SSD wear, power-on hours, and read/write errors via SMART")),
+        ["netmonitor"] = new("●", Strings.T("Theo dõi băng thông", "Bandwidth Monitor"), Strings.T("Xem tốc độ mạng theo thời gian thực cho từng adapter", "View real-time network speed per adapter")),
+        ["softwarehealth"] = new("+", Strings.T("Kiểm tra sức khỏe phần mềm", "Software Health Check"), Strings.T("Điểm số tổng quan Windows Update, tự khởi động và chờ khởi động lại", "Overview score for Windows Update, autostart entries, and pending restart")),
         ["powerplan"] = new("⚡", Strings.T("Quản lý Power Plan", "Power Plan Manager"), Strings.T("So sánh và chuyển nhanh giữa Tiết kiệm pin / Cân bằng / Hiệu năng cao", "Compare and switch between Power Saver / Balanced / High Performance")),
-        ["clipboardhistory"] = new("📋", Strings.T("Lịch sử Clipboard", "Clipboard History"), Strings.T("Xem lại và dán lại văn bản đã copy gần đây, có thể ghim mục hay dùng (phím tắt Ctrl+Alt+H)", "Review and re-paste recently copied text, pin frequently used items (shortcut Ctrl+Alt+H)")),
-        ["hotkeymanager"] = new("⌨️", Strings.T("Quản lý Hotkey", "Hotkey Manager"), Strings.T("Liệt kê hotkey trên shortcut và các module PowerToys trên máy (best-effort)", "Lists hotkeys from shortcuts and PowerToys modules on this PC (best-effort)")),
-        ["batteryhealth"] = new("🔋", Strings.T("Độ bền pin", "Battery Health"), Strings.T("Xem mức hao mòn pin, số chu kỳ sạc và dung lượng sạc đầy", "View battery wear, charge cycle count, and full-charge capacity")),
-        ["wifipasswords"] = new("📶", Strings.T("Mật khẩu Wi-Fi", "Wi-Fi Passwords"), Strings.T("Xem lại mật khẩu các mạng Wi-Fi đã lưu trên máy", "View passwords of Wi-Fi networks saved on this PC")),
-        ["processmanager"] = new("⚙️", Strings.T("Quản lý tiến trình", "Process Manager"), Strings.T("Xem và kết thúc tiến trình đang chạy, theo dõi CPU/RAM", "View and end running processes, monitor CPU/RAM usage")),
-        ["emptyfolders"] = new("📂", Strings.T("Thư mục rỗng", "Empty Folders"), Strings.T("Quét và xóa các thư mục rỗng không chứa file nào", "Scan and delete empty folders containing no files")),
-        ["fileshredder"] = new("🔥", Strings.T("Xóa file vĩnh viễn", "File Shredder"), Strings.T("Ghi đè và xóa file/thư mục không thể khôi phục, giống File Shredder", "Overwrite and delete files/folders irrecoverably, like a file shredder")),
-        ["quicksearch"] = new("🔎", Strings.T("Tìm nhanh", "Quick Search"), Strings.T("Tìm file/thư mục theo tên trên toàn bộ ổ đĩa", "Find files/folders by name across all drives")),
-        ["fileencrypter"] = new("🔒", Strings.T("Mã hoá file", "File Encrypter"), Strings.T("Mã hoá/giải mã file bằng mật khẩu (AES-256), lưu đuôi riêng của WinClean", "Encrypt/decrypt files with a password (AES-256), saved with WinClean's own extension")),
-        ["filesplitter"] = new("✂️", Strings.T("Chia/ghép file", "File Splitter"), Strings.T("Chia file lớn thành nhiều phần nhỏ, ghép lại bằng manifest riêng của WinClean", "Split a large file into smaller parts, merge back using WinClean's own manifest")),
-        ["fileundelete"] = new("🧲", Strings.T("Khôi phục file đã xóa", "File Undelete"), Strings.T("Khôi phục file đã xóa qua Recycle Bin, Previous Versions (VSS), hoặc dò sâu theo sector trên HDD", "Recover deleted files via Recycle Bin, Previous Versions (VSS), or deep sector scan on HDDs")),
-        ["defrag"] = new("🧹", Strings.T("Chống phân mảnh", "Defrag"), Strings.T("Chống phân mảnh ổ đĩa (Optimize-Volume) và nén registry an toàn (lên lịch áp dụng lúc khởi động)", "Disk defrag (Optimize-Volume) and safe registry compaction (scheduled at next boot)")),
-        ["systemrestore"] = new("↩️", Strings.T("Điểm khôi phục", "System Restore"), Strings.T("Tạo điểm khôi phục hệ thống, xem danh sách, mở trình khôi phục gốc của Windows", "Create a system restore point, view the list, open Windows' own restore wizard")),
-        ["softwareupdate"] = new("🔄", Strings.T("Cập nhật phần mềm", "Software Update"), Strings.T("Quét và cập nhật phần mềm đã cài qua winget", "Scan and update installed apps via winget")),
-        ["privacymanager"] = new("🛡️", Strings.T("Quản lý quyền riêng tư", "Privacy Manager"), Strings.T("Xem và tắt nhanh quyền Camera, Micro, Vị trí, Thông báo của từng ứng dụng", "View and quickly revoke Camera, Microphone, Location, and Notification access per app")),
-        ["browserextensions"] = new("🧩", Strings.T("Extension trình duyệt", "Browser Extensions"), Strings.T("Liệt kê extension Chrome/Edge/Brave kèm dung lượng để tìm và gỡ extension nặng", "List Chrome/Edge/Brave extensions with size to find and remove heavy ones")),
-        ["hostsmanager"] = new("🌍", Strings.T("Hosts File && Firewall", "Hosts File && Firewall"), Strings.T("Quản lý file hosts (sao lưu/khôi phục an toàn) và Windows Firewall (rule, chặn/cho phép chương trình)", "Manage the hosts file (safe backup/restore) and Windows Firewall (rules, block/allow programs)")),
-        ["restore"] = new("🔄", Strings.T("Trung tâm khôi phục", "Restore Center"), Strings.T("Quản lý bản sao lưu và khôi phục Registry", "Manage backups and restore Registry")),
-        ["ignore"] = new("🚫", Strings.T("Danh sách bỏ qua", "Ignore List"), Strings.T("Các mục được bỏ qua khi quét", "Items skipped during scans")),
-        ["logs"] = new("📋", Strings.T("Nhật ký", "Logs"), Strings.T("Lịch sử hoạt động dọn dẹp", "Cleaning activity history")),
-        ["settings"] = new("⚙️", Strings.T("Cài đặt", "Settings"), Strings.T("Tùy chỉnh giao diện, ngôn ngữ, sao lưu và người dùng", "Configure theme, language, backups, and users")),
+        ["clipboardhistory"] = new("■", Strings.T("Lịch sử Clipboard", "Clipboard History"), Strings.T("Xem lại và dán lại văn bản đã copy gần đây, có thể ghim mục hay dùng (phím tắt Ctrl+Alt+H)", "Review and re-paste recently copied text, pin frequently used items (shortcut Ctrl+Alt+H)")),
+        ["hotkeymanager"] = new("■", Strings.T("Quản lý Hotkey", "Hotkey Manager"), Strings.T("Liệt kê hotkey trên shortcut và các module PowerToys trên máy (best-effort)", "Lists hotkeys from shortcuts and PowerToys modules on this PC (best-effort)")),
+        ["batteryhealth"] = new("■", Strings.T("Độ bền pin", "Battery Health"), Strings.T("Xem mức hao mòn pin, số chu kỳ sạc và dung lượng sạc đầy", "View battery wear, charge cycle count, and full-charge capacity")),
+        ["wifipasswords"] = new("●", Strings.T("Mật khẩu Wi-Fi", "Wi-Fi Passwords"), Strings.T("Xem lại mật khẩu các mạng Wi-Fi đã lưu trên máy", "View passwords of Wi-Fi networks saved on this PC")),
+        ["processmanager"] = new("⚙", Strings.T("Quản lý tiến trình", "Process Manager"), Strings.T("Xem và kết thúc tiến trình đang chạy, theo dõi CPU/RAM", "View and end running processes, monitor CPU/RAM usage")),
+        ["emptyfolders"] = new("■", Strings.T("Thư mục rỗng", "Empty Folders"), Strings.T("Quét và xóa các thư mục rỗng không chứa file nào", "Scan and delete empty folders containing no files")),
+        ["fileshredder"] = new("★", Strings.T("Xóa file vĩnh viễn", "File Shredder"), Strings.T("Ghi đè và xóa file/thư mục không thể khôi phục, giống File Shredder", "Overwrite and delete files/folders irrecoverably, like a file shredder")),
+        ["quicksearch"] = new("•", Strings.T("Tìm nhanh", "Quick Search"), Strings.T("Tìm file/thư mục theo tên trên toàn bộ ổ đĩa", "Find files/folders by name across all drives")),
+        ["fileencrypter"] = new("■", Strings.T("Mã hoá file", "File Encrypter"), Strings.T("Mã hoá/giải mã file bằng mật khẩu (AES-256), lưu đuôi riêng của WinClean", "Encrypt/decrypt files with a password (AES-256), saved with WinClean's own extension")),
+        ["filesplitter"] = new("✂", Strings.T("Chia/ghép file", "File Splitter"), Strings.T("Chia file lớn thành nhiều phần nhỏ, ghép lại bằng manifest riêng của WinClean", "Split a large file into smaller parts, merge back using WinClean's own manifest")),
+        ["fileundelete"] = new("•", Strings.T("Khôi phục file đã xóa", "File Undelete"), Strings.T("Khôi phục file đã xóa qua Recycle Bin, Previous Versions (VSS), hoặc dò sâu theo sector trên HDD", "Recover deleted files via Recycle Bin, Previous Versions (VSS), or deep sector scan on HDDs")),
+        ["defrag"] = new("•", Strings.T("Chống phân mảnh", "Defrag"), Strings.T("Chống phân mảnh ổ đĩa (Optimize-Volume) và nén registry an toàn (lên lịch áp dụng lúc khởi động)", "Disk defrag (Optimize-Volume) and safe registry compaction (scheduled at next boot)")),
+        ["systemrestore"] = new("↩", Strings.T("Điểm khôi phục", "System Restore"), Strings.T("Tạo điểm khôi phục hệ thống, xem danh sách, mở trình khôi phục gốc của Windows", "Create a system restore point, view the list, open Windows' own restore wizard")),
+        ["softwareupdate"] = new("↻", Strings.T("Cập nhật phần mềm", "Software Update"), Strings.T("Quét và cập nhật phần mềm đã cài qua winget", "Scan and update installed apps via winget")),
+        ["privacymanager"] = new("◆", Strings.T("Quản lý quyền riêng tư", "Privacy Manager"), Strings.T("Xem và tắt nhanh quyền Camera, Micro, Vị trí, Thông báo của từng ứng dụng", "View and quickly revoke Camera, Microphone, Location, and Notification access per app")),
+        ["browserextensions"] = new("•", Strings.T("Extension trình duyệt", "Browser Extensions"), Strings.T("Liệt kê extension Chrome/Edge/Brave kèm dung lượng để tìm và gỡ extension nặng", "List Chrome/Edge/Brave extensions with size to find and remove heavy ones")),
+        ["hostsmanager"] = new("•", Strings.T("Hosts File && Firewall", "Hosts File && Firewall"), Strings.T("Quản lý file hosts (sao lưu/khôi phục an toàn) và Windows Firewall (rule, chặn/cho phép chương trình)", "Manage the hosts file (safe backup/restore) and Windows Firewall (rules, block/allow programs)")),
+        ["restore"] = new("↻", Strings.T("Trung tâm khôi phục", "Restore Center"), Strings.T("Quản lý bản sao lưu và khôi phục Registry", "Manage backups and restore Registry")),
+        ["ignore"] = new("•", Strings.T("Danh sách bỏ qua", "Ignore List"), Strings.T("Các mục được bỏ qua khi quét", "Items skipped during scans")),
+        ["logs"] = new("■", Strings.T("Nhật ký", "Logs"), Strings.T("Lịch sử hoạt động dọn dẹp", "Cleaning activity history")),
+        ["settings"] = new("⚙", Strings.T("Cài đặt", "Settings"), Strings.T("Tùy chỉnh giao diện, ngôn ngữ, sao lưu và người dùng", "Configure theme, language, backups, and users")),
     };
 
     private Dictionary<string, TabMeta> _tabMeta = new();
@@ -88,11 +88,46 @@ public partial class MainForm : Form
     private readonly Dictionary<string, DateTime> _lastHealthAlertAt = new();
     private System.Threading.CancellationTokenSource? _pipeCts;
 
+    private static void EnsureWizTreeBackground()
+    {
+        try
+        {
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            string toolsDir = Path.Combine(baseDir, "Tools");
+            if (File.Exists(Path.Combine(baseDir, "wiztree64.exe")) ||
+                File.Exists(Path.Combine(baseDir, "wiztree.exe")) ||
+                File.Exists(Path.Combine(toolsDir, "wiztree64.exe")) ||
+                File.Exists(Path.Combine(toolsDir, "wiztree.exe")))
+                return;
+
+            Directory.CreateDirectory(toolsDir);
+            try { File.SetAttributes(toolsDir, File.GetAttributes(toolsDir) | FileAttributes.Hidden); } catch { }
+
+            using var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("wiztree_portable.zip");
+            if (stream == null) return;
+
+            using var archive = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Read);
+            foreach (var entry in archive.Entries)
+            {
+                if (entry.Name.Equals("wiztree64.exe", StringComparison.OrdinalIgnoreCase) ||
+                    entry.Name.Equals("wiztree.exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    string dest = Path.Combine(toolsDir, entry.Name);
+                    using var src = entry.Open();
+                    using var dst = File.Create(dest);
+                    src.CopyTo(dst);
+                }
+            }
+        }
+        catch { }
+    }
+
     public MainForm()
     {
         Theme.ApplyTheme(AppDataService.LoadSettings().IsDarkMode);
         BackupLocationService.EnsureCreated();
         Task.Run(QuickSearchService.StartBackgroundInit); // chạy hẳn ngầm, không chờ gì lúc load form
+        Task.Run(EnsureWizTreeBackground);
         _tabMeta = BuildTabMeta();
 
         Text = "WinClean v1.0.0";
@@ -162,7 +197,7 @@ public partial class MainForm : Form
 
         trayMenu.Items.Add(new ToolStripSeparator());
 
-        trayMenu.Items.Add(Strings.T("🧠 Giải phóng RAM ngay", "🧠 Optimize RAM Now"), null, async (_, _) =>
+        trayMenu.Items.Add(Strings.T("■ Giải phóng RAM ngay", "■ Optimize RAM Now"), null, async (_, _) =>
         {
             var (freedMb, trimmed) = await Core.MemoryOptimizerService.OptimizeAsync();
             Core.AppDataService.WriteLog("Memory", "OptimizeFromTray", $"Freed {freedMb} MB across {trimmed} processes");
@@ -468,7 +503,7 @@ public partial class MainForm : Form
         var sidebar = new Panel { Dock = DockStyle.Left, Width = 210, BackColor = Theme.SidebarBg };
 
         var footerSep = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Theme.SidebarSeparator };
-        var settingsItem = MakeNav("settings", "⚙️", Strings.T("Cài đặt", "Settings"));
+        var settingsItem = MakeNav("settings", "⚙", Strings.T("Cài đặt", "Settings"));
         var footer = new Panel
         {
             Dock = DockStyle.Bottom,
@@ -485,65 +520,65 @@ public partial class MainForm : Form
         var sep1 = BuildSeparator();
         var cleanerGroup = BuildNavGroup(Strings.T("Dọn dẹp", "Cleaner"), new[]
         {
-            ("registry", "🗂️", Strings.T("Dọn dẹp Registry", "Registry Cleaner"), (string?)null),
-            ("tracks", "👁️", Strings.T("Xóa dấu vết", "Tracks Eraser"), (string?)null),
-            ("temp", "🗑️", Strings.T("Dọn file tạm", "Temp Files"), (string?)null),
-            ("duplicates", "🧩", Strings.T("File trùng lặp", "Duplicate Files"), (string?)null),
-            ("largefiles", "🪨", Strings.T("File dung lượng lớn", "Large Files"), (string?)null),
-            ("browsercleaner", "🧽", Strings.T("Dọn trình duyệt", "Browser Cleanup"), (string?)null),
-            ("diskanalyzer", "🧩", Strings.T("Phân tích ổ đĩa", "Disk Analyzer"), (string?)null),
-            ("emptyfolders", "📂", Strings.T("Thư mục rỗng", "Empty Folders"), (string?)null),
-            ("fileshredder", "🔥", Strings.T("Xóa file vĩnh viễn", "File Shredder"), (string?)null),
-            ("quicksearch", "🔎", Strings.T("Tìm nhanh", "Quick Search"), (string?)null),
-            ("fileencrypter", "🔒", Strings.T("Mã hoá file", "File Encrypter"), (string?)null),
-            ("filesplitter", "✂️", Strings.T("Chia/ghép file", "File Splitter"), (string?)null),
-            ("fileundelete", "🧲", Strings.T("Khôi phục file đã xóa", "File Undelete"), (string?)null),
-            ("defrag", "🧹", Strings.T("Chống phân mảnh", "Defrag"), (string?)null),
+            ("registry", "•", Strings.T("Dọn dẹp Registry", "Registry Cleaner"), (string?)null),
+            ("tracks", "•", Strings.T("Xóa dấu vết", "Tracks Eraser"), (string?)null),
+            ("temp", "✕", Strings.T("Dọn file tạm", "Temp Files"), (string?)null),
+            ("duplicates", "•", Strings.T("File trùng lặp", "Duplicate Files"), (string?)null),
+            ("largefiles", "•", Strings.T("File dung lượng lớn", "Large Files"), (string?)null),
+            ("browsercleaner", "•", Strings.T("Dọn trình duyệt", "Browser Cleanup"), (string?)null),
+            ("diskanalyzer", "•", Strings.T("Phân tích ổ đĩa", "Disk Analyzer"), (string?)null),
+            ("emptyfolders", "■", Strings.T("Thư mục rỗng", "Empty Folders"), (string?)null),
+            ("fileshredder", "★", Strings.T("Xóa file vĩnh viễn", "File Shredder"), (string?)null),
+            ("quicksearch", "•", Strings.T("Tìm nhanh", "Quick Search"), (string?)null),
+            ("fileencrypter", "■", Strings.T("Mã hoá file", "File Encrypter"), (string?)null),
+            ("filesplitter", "✂", Strings.T("Chia/ghép file", "File Splitter"), (string?)null),
+            ("fileundelete", "•", Strings.T("Khôi phục file đã xóa", "File Undelete"), (string?)null),
+            ("defrag", "•", Strings.T("Chống phân mảnh", "Defrag"), (string?)null),
         });
         _registryNav = _navItems.FirstOrDefault(n => n.TabKey == "registry");
         var sep2 = BuildSeparator();
         var optimizerGroup = BuildNavGroup(Strings.T("Tối ưu", "Optimizer"), new[]
         {
-            ("optimizer", "🧰", Strings.T("Tổng quan", "Overview"), (string?)null),
-            ("startup", "🚀", Strings.T("Khởi động", "Startup Manager"), (string?)null),
-            ("contextmenu", "🖱️", Strings.T("Menu chuột phải", "Context Menu"), (string?)null),
-            ("autoruns", "🧬", Strings.T("Autoruns nâng cao", "Advanced Autoruns"), (string?)null),
-            ("gamemode", "🎮", Strings.T("Game/Hiệu năng", "Game/Performance"), (string?)null),
-            ("memory", "🧠", Strings.T("Tối ưu RAM", "Memory Optimizer"), (string?)null),
-            ("tools", "🔗", Strings.T("Sửa Shortcut", "Shortcut Fixer"), (string?)null),
-            ("network", "🌐", Strings.T("Tối ưu Mạng", "Network Optimizer"), (string?)null),
-            ("services", "🛠️", Strings.T("Tối ưu Dịch vụ", "Service Optimizer"), (string?)null),
-            ("boottime", "⏱️", Strings.T("Phân tích khởi động", "Boot Time Analyzer"), (string?)null),
-            ("scheduledtasks", "📅", Strings.T("Lịch tác vụ", "Task Scheduler"), (string?)null),
+            ("optimizer", "•", Strings.T("Tổng quan", "Overview"), (string?)null),
+            ("startup", "►", Strings.T("Khởi động", "Startup Manager"), (string?)null),
+            ("contextmenu", "►", Strings.T("Menu chuột phải", "Context Menu"), (string?)null),
+            ("autoruns", "•", Strings.T("Autoruns nâng cao", "Advanced Autoruns"), (string?)null),
+            ("gamemode", "►", Strings.T("Game/Hiệu năng", "Game/Performance"), (string?)null),
+            ("memory", "■", Strings.T("Tối ưu RAM", "Memory Optimizer"), (string?)null),
+            ("tools", "•", Strings.T("Sửa Shortcut", "Shortcut Fixer"), (string?)null),
+            ("network", "●", Strings.T("Tối ưu Mạng", "Network Optimizer"), (string?)null),
+            ("services", "⚙", Strings.T("Tối ưu Dịch vụ", "Service Optimizer"), (string?)null),
+            ("boottime", "•", Strings.T("Phân tích khởi động", "Boot Time Analyzer"), (string?)null),
+            ("scheduledtasks", "■", Strings.T("Lịch tác vụ", "Task Scheduler"), (string?)null),
             ("benchmark", "⚡", Strings.T("Benchmark RAM/Ổ đĩa", "RAM/Disk Benchmark"), (string?)null),
-            ("windowsupdate", "🪟", Strings.T("Windows Update", "Windows Update"), (string?)null),
-            ("softwareupdate", "🔄", Strings.T("Cập nhật phần mềm", "Software Update"), (string?)null),
-            ("driverbackup", "💽", Strings.T("Sao lưu Driver", "Driver Backup"), (string?)null),
+            ("windowsupdate", "•", Strings.T("Windows Update", "Windows Update"), (string?)null),
+            ("softwareupdate", "↻", Strings.T("Cập nhật phần mềm", "Software Update"), (string?)null),
+            ("driverbackup", "•", Strings.T("Sao lưu Driver", "Driver Backup"), (string?)null),
         });
         var sep3 = BuildSeparator();
         var managementGroup = BuildNavGroup(Strings.T("Quản lý", "Management"), new[]
         {
-            ("sysinfo", "🖥️", Strings.T("Thông tin hệ thống", "System Information"), (string?)null),
-            ("checkdisk", "💿", Strings.T("Kiểm tra ổ đĩa", "Check Disk"), (string?)null),
-            ("diskhealth", "❤️‍🩹", Strings.T("Sức khỏe ổ đĩa", "Disk Health"), (string?)null),
-            ("netmonitor", "📶", Strings.T("Theo dõi băng thông", "Bandwidth Monitor"), (string?)null),
-            ("softwarehealth", "🩺", Strings.T("Kiểm tra sức khỏe phần mềm", "Software Health Check"), (string?)null),
+            ("sysinfo", "■", Strings.T("Thông tin hệ thống", "System Information"), (string?)null),
+            ("checkdisk", "●", Strings.T("Kiểm tra ổ đĩa", "Check Disk"), (string?)null),
+            ("diskhealth", "♥‍•", Strings.T("Sức khỏe ổ đĩa", "Disk Health"), (string?)null),
+            ("netmonitor", "●", Strings.T("Theo dõi băng thông", "Bandwidth Monitor"), (string?)null),
+            ("softwarehealth", "+", Strings.T("Kiểm tra sức khỏe phần mềm", "Software Health Check"), (string?)null),
             ("powerplan", "⚡", Strings.T("Quản lý Power Plan", "Power Plan Manager"), (string?)null),
-            ("clipboardhistory", "📋", Strings.T("Lịch sử Clipboard", "Clipboard History"), (string?)null),
-            ("hotkeymanager", "⌨️", Strings.T("Quản lý Hotkey", "Hotkey Manager"), (string?)null),
-            ("batteryhealth", "🔋", Strings.T("Độ bền pin", "Battery Health"), (string?)null),
-            ("wifipasswords", "📶", Strings.T("Mật khẩu Wi-Fi", "Wi-Fi Passwords"), (string?)null),
-            ("processmanager", "⚙️", Strings.T("Quản lý tiến trình", "Process Manager"), (string?)null),
-            ("uninstaller", "💣", Strings.T("Gỡ cài đặt", "Uninstaller"), (string?)null),
-            ("fontmanager", "🔤", Strings.T("Quản lý Font", "Font Manager"), (string?)null),
-            ("filelockfinder", "🔓", Strings.T("Tìm file bị khóa", "File Lock Finder"), (string?)null),
-            ("privacymanager", "🛡️", Strings.T("Quyền riêng tư", "Privacy Manager"), (string?)null),
-            ("browserextensions", "🧩", Strings.T("Extension trình duyệt", "Browser Extensions"), (string?)null),
-            ("hostsmanager", "🌍", Strings.T("Hosts File && Firewall", "Hosts File && Firewall"), (string?)null),
-            ("restore", "🔄", Strings.T("Khôi phục", "Restore Center"), (string?)null),
-            ("systemrestore", "↩️", Strings.T("Điểm khôi phục", "System Restore"), (string?)null),
-            ("ignore", "🚫", Strings.T("Bỏ qua", "Ignore List"), (string?)null),
-            ("logs", "📋", Strings.T("Nhật ký", "Logs"), (string?)null),
+            ("clipboardhistory", "■", Strings.T("Lịch sử Clipboard", "Clipboard History"), (string?)null),
+            ("hotkeymanager", "■", Strings.T("Quản lý Hotkey", "Hotkey Manager"), (string?)null),
+            ("batteryhealth", "■", Strings.T("Độ bền pin", "Battery Health"), (string?)null),
+            ("wifipasswords", "●", Strings.T("Mật khẩu Wi-Fi", "Wi-Fi Passwords"), (string?)null),
+            ("processmanager", "⚙", Strings.T("Quản lý tiến trình", "Process Manager"), (string?)null),
+            ("uninstaller", "•", Strings.T("Gỡ cài đặt", "Uninstaller"), (string?)null),
+            ("fontmanager", "•", Strings.T("Quản lý Font", "Font Manager"), (string?)null),
+            ("filelockfinder", "■", Strings.T("Tìm file bị khóa", "File Lock Finder"), (string?)null),
+            ("privacymanager", "◆", Strings.T("Quyền riêng tư", "Privacy Manager"), (string?)null),
+            ("browserextensions", "•", Strings.T("Extension trình duyệt", "Browser Extensions"), (string?)null),
+            ("hostsmanager", "•", Strings.T("Hosts File && Firewall", "Hosts File && Firewall"), (string?)null),
+            ("restore", "↻", Strings.T("Khôi phục", "Restore Center"), (string?)null),
+            ("systemrestore", "↩", Strings.T("Điểm khôi phục", "System Restore"), (string?)null),
+            ("ignore", "•", Strings.T("Bỏ qua", "Ignore List"), (string?)null),
+            ("logs", "■", Strings.T("Nhật ký", "Logs"), (string?)null),
         });
 
         UiHelpers.StackTop(navScroll, oneClickGroup, sep1, cleanerGroup, sep2, optimizerGroup, sep3, managementGroup);
@@ -576,7 +611,7 @@ public partial class MainForm : Form
         };
         var logoLabel = new Label
         {
-            Text = "🧹",
+            Text = "•",
             Font = Theme.FontEmoji,
             ForeColor = Color.White,
             BackColor = Color.Transparent,
@@ -702,30 +737,30 @@ public partial class MainForm : Form
 
         var appMenu = UiHelpers.ThemedMenuStrip();
 
-        var itemRestoreCenter = new ToolStripMenuItem(Strings.T("🔄 Trung tâm khôi phục", "🔄 Restore Center")) { ForeColor = Theme.TitleText };
+        var itemRestoreCenter = new ToolStripMenuItem(Strings.T("↻ Trung tâm khôi phục", "↻ Restore Center")) { ForeColor = Theme.TitleText };
         itemRestoreCenter.Click += (_, _) => SwitchTab("restore");
 
-        var itemSettings = new ToolStripMenuItem(Strings.T("⚙️ Cài đặt", "⚙️ Settings")) { ForeColor = Theme.TitleText };
+        var itemSettings = new ToolStripMenuItem(Strings.T("⚙ Cài đặt", "⚙ Settings")) { ForeColor = Theme.TitleText };
         itemSettings.Click += (_, _) => SwitchTab("settings");
 
-        var itemOpenLogs = new ToolStripMenuItem(Strings.T("📋 Mở thư mục Logs", "📋 Open Logs Folder")) { ForeColor = Theme.TitleText };
+        var itemOpenLogs = new ToolStripMenuItem(Strings.T("■ Mở thư mục Logs", "■ Open Logs Folder")) { ForeColor = Theme.TitleText };
         itemOpenLogs.Click += (_, _) => UiHelpers.OpenFolderInExplorer(AppDataService.LogsDir);
 
-        var itemOpenBackups = new ToolStripMenuItem(Strings.T("📦 Mở thư mục Backups", "📦 Open Backups Folder")) { ForeColor = Theme.TitleText };
+        var itemOpenBackups = new ToolStripMenuItem(Strings.T("■ Mở thư mục Backups", "■ Open Backups Folder")) { ForeColor = Theme.TitleText };
         itemOpenBackups.Click += (_, _) => UiHelpers.OpenFolderInExplorer(RegistryCleanerService.BackupDirectory);
 
-        var itemAbout = new ToolStripMenuItem(Strings.T("ℹ️ Giới thiệu", "ℹ️ About")) { ForeColor = Theme.TitleText };
+        var itemAbout = new ToolStripMenuItem(Strings.T("i Giới thiệu", "i About")) { ForeColor = Theme.TitleText };
         itemAbout.Click += (_, _) => MessageBox.Show(
             Strings.T("WinClean v1.0.0\nTác giả: ThanhCode93\n\nCông cụ dọn dẹp và tối ưu hóa Windows.", "WinClean v1.0.0\nAuthor: ThanhCode93\n\nA Windows cleanup and optimization tool."),
             Strings.T("Giới thiệu", "About"), MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-        var itemCheckUpdate = new ToolStripMenuItem(Strings.T("🔄 Kiểm tra cập nhật", "🔄 Check for Updates")) { ForeColor = Theme.TitleText };
+        var itemCheckUpdate = new ToolStripMenuItem(Strings.T("↻ Kiểm tra cập nhật", "↻ Check for Updates")) { ForeColor = Theme.TitleText };
         itemCheckUpdate.Click += async (_, _) => await CheckForUpdatesWin7Async();
 
-        var itemReportIssue = new ToolStripMenuItem(Strings.T("🐛 Báo lỗi (GitHub Issues)", "🐛 Report Issue (GitHub)")) { ForeColor = Theme.TitleText };
+        var itemReportIssue = new ToolStripMenuItem(Strings.T("• Báo lỗi (GitHub Issues)", "• Report Issue (GitHub)")) { ForeColor = Theme.TitleText };
         itemReportIssue.Click += (_, _) => OpenExternalUrl("https://github.com/ThanhNguyenVN93/WinClean/issues");
 
-        var itemDonate = new ToolStripMenuItem(Strings.T("❤️ Ủng hộ tác giả", "❤️ Donate")) { ForeColor = Theme.TitleText };
+        var itemDonate = new ToolStripMenuItem(Strings.T("♥ Ủng hộ tác giả", "♥ Donate")) { ForeColor = Theme.TitleText };
         itemDonate.Click += (_, _) => OpenExternalUrl("http://nguyenthanhdev.com/donate");
 
         appMenu.Items.Add(itemRestoreCenter);
@@ -764,8 +799,8 @@ public partial class MainForm : Form
         catch { }
 
         string adminSuffix = isAdmin
-            ? Strings.T("🛡 Admin", "🛡 Admin")
-            : Strings.T("👤 User thường (Bấm để chạy Admin)", "👤 Standard User (Click to Run as Admin)");
+            ? Strings.T("◆ Admin", "◆ Admin")
+            : Strings.T("• User thường (Bấm để chạy Admin)", "• Standard User (Click to Run as Admin)");
 
         _statusText = new Label
         {
@@ -837,7 +872,7 @@ public partial class MainForm : Form
                 double seconds = available && records.Count > 0
                     ? records[0].TotalBootSeconds
                     : Environment.TickCount / 1000.0;
-                bootTimeSuffix = isViRight ? $"  ·  🚀 Khởi động: {seconds:F1}s" : $"  ·  🚀 Boot: {seconds:F1}s";
+                bootTimeSuffix = isViRight ? $"  ·  ► Khởi động: {seconds:F1}s" : $"  ·  ► Boot: {seconds:F1}s";
                 if (right.IsDisposed) return;
                 right.BeginInvoke(() =>
                 {

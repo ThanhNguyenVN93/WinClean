@@ -31,10 +31,10 @@ internal static class TabRegistry
             cts.Dispose();
         };
 
-        var btnScan = Button(Strings.T("🔍 Quét", "🔍 Scan"), ButtonKind.Primary);
-        var btnFix = Button(Strings.T("🔧 Sao lưu && Sửa", "🔧 Backup && Fix"), ButtonKind.Default, enabled: false);
-        var btnBackup = Button(Strings.T("💾 Sao lưu", "💾 Backup"), ButtonKind.Default, enabled: false);
-        var btnUndo = Button(Strings.T("↩️ Hoàn tác", "↩️ Undo"), ButtonKind.Danger, enabled: false);
+        var btnScan = Button(Strings.T("• Quét", "• Scan"), ButtonKind.Primary);
+        var btnFix = Button(Strings.T("⚙ Sao lưu && Sửa", "⚙ Backup && Fix"), ButtonKind.Default, enabled: false);
+        var btnBackup = Button(Strings.T("■ Sao lưu", "■ Backup"), ButtonKind.Default, enabled: false);
+        var btnUndo = Button(Strings.T("↩ Hoàn tác", "↩ Undo"), ButtonKind.Danger, enabled: false);
         var btnSelectAll = Button(Strings.T("☑ Chọn tất cả", "☑ Select All"), enabled: false);
         var btnDeselectAll = Button(Strings.T("☐ Bỏ chọn tất cả", "☐ Deselect All"), enabled: false);
 
@@ -126,7 +126,7 @@ internal static class TabRegistry
         grid.Columns.AddRange(colCheck, colSection, colPath, colValue, colReason);
 
         var ctxMenu = new ContextMenuStrip();
-        var mnuIgnore = new ToolStripMenuItem(Strings.T("🚫 Thêm vào danh sách bỏ qua", "🚫 Add to Ignore List"));
+        var mnuIgnore = new ToolStripMenuItem(Strings.T("• Thêm vào danh sách bỏ qua", "• Add to Ignore List"));
         ctxMenu.Items.Add(mnuIgnore);
         grid.ContextMenuStrip = ctxMenu;
 

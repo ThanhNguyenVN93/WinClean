@@ -20,13 +20,13 @@ internal static class TabClipboardHistory
 
         var toggleMonitor = Toggle(AppDataService.LoadSettings().ClipboardHistoryEnabled);
         var toggleRow = SettingRow(
-            Strings.T("📋 Theo dõi Clipboard", "📋 Monitor Clipboard"),
+            Strings.T("■ Theo dõi Clipboard", "■ Monitor Clipboard"),
             Strings.T("Tự động lưu lại văn bản bạn copy để xem/dán lại sau. Dữ liệu chỉ lưu trên máy này.",
                       "Automatically saves text you copy so you can view/paste it again later. Data stays on this PC only."),
             toggleMonitor);
         toggleRow.Height = 54;
 
-        var btnClear = Button(Strings.T("🧹 Xóa mục chưa ghim", "🧹 Clear Unpinned"), ButtonKind.Danger);
+        var btnClear = Button(Strings.T("• Xóa mục chưa ghim", "• Clear Unpinned"), ButtonKind.Danger);
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 10, 0, 8) };
         toolbar.Controls.Add(btnClear);
 
@@ -67,7 +67,7 @@ internal static class TabClipboardHistory
                 {
                     Dock = DockStyle.Right,
                     Width = 30,
-                    Text = item.Pinned ? "📌" : "📍",
+                    Text = item.Pinned ? "•" : "•",
                     Font = Theme.FontEmojiLarge,
                     TextAlign = ContentAlignment.MiddleCenter,
                     Cursor = Cursors.Hand,
@@ -77,7 +77,7 @@ internal static class TabClipboardHistory
                 {
                     Dock = DockStyle.Right,
                     Width = 30,
-                    Text = "🗑",
+                    Text = "✕",
                     Font = Theme.FontEmojiLarge,
                     TextAlign = ContentAlignment.MiddleCenter,
                     Cursor = Cursors.Hand,
@@ -144,7 +144,7 @@ internal static class TabClipboardHistory
 
             lblStatus.Text = items.Count == 0
                 ? Strings.T("Chưa có mục nào trong lịch sử — copy văn bản bất kỳ để bắt đầu.", "No history yet — copy any text to get started.")
-                : Strings.T($"Đang có {items.Count} mục. Bấm vào nội dung để copy lại, 📍 để ghim, 🗑 để xóa.", $"{items.Count} items. Click content to copy again, 📍 to pin, 🗑 to delete.");
+                : Strings.T($"Đang có {items.Count} mục. Bấm vào nội dung để copy lại, • để ghim, ✕ để xóa.", $"{items.Count} items. Click content to copy again, • to pin, ✕ to delete.");
         }
 
         RenderList();

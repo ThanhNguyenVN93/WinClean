@@ -14,7 +14,7 @@ internal static class TabBatteryHealth
     {
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
 
-        var btnRefresh = Button(Strings.T("🔄 Quét lại", "🔄 Rescan"), ButtonKind.Primary);
+        var btnRefresh = Button(Strings.T("↻ Quét lại", "↻ Rescan"), ButtonKind.Primary);
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 0, 0, 8) };
         toolbar.Controls.Add(btnRefresh);
 

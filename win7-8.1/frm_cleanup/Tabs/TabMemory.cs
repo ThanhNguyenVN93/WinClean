@@ -14,7 +14,7 @@ internal static class TabMemory
     {
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
 
-        var btnOptimize = Button(Strings.T("🧠 Giải phóng RAM ngay", "🧠 Optimize RAM Now"), ButtonKind.Primary);
+        var btnOptimize = Button(Strings.T("■ Giải phóng RAM ngay", "■ Optimize RAM Now"), ButtonKind.Primary);
         btnOptimize.Size = new Size(190, 38);
         var toolbar = new FlowLayoutPanel
         {

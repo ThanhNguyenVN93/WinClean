@@ -28,8 +28,8 @@ internal static class TabSystemInfo
             Padding = new Padding(0, 4, 0, 8),
         };
 
-        var btnRefresh = Button(Strings.T("🔄 Làm mới", "🔄 Refresh"));
-        var btnExport = Button(Strings.T("💾 Xuất báo cáo", "💾 Export Report"), ButtonKind.Primary);
+        var btnRefresh = Button(Strings.T("↻ Làm mới", "↻ Refresh"));
+        var btnExport = Button(Strings.T("■ Xuất báo cáo", "■ Export Report"), ButtonKind.Primary);
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 8) };
         toolbar.Controls.Add(btnRefresh);
         toolbar.Controls.Add(btnExport);
@@ -284,14 +284,14 @@ internal static class TabSystemInfo
 
         var categories = new (string Key, string Label, Action Load)[]
         {
-            ("overview", Strings.T("🏠 Tổng quan", "🏠 Overview"), () => FillGrid(SystemInfoService.GetOverview())),
-            ("os", Strings.T("🪟 Hệ điều hành", "🪟 Operating System"), () => FillGrid(SystemInfoService.GetOperatingSystem())),
-            ("devices", Strings.T("🔧 Thiết bị hệ thống", "🔧 System Devices"), () => FillGrid(SystemInfoService.GetSystemDevices())),
-            ("memory", Strings.T("🧠 Bộ nhớ", "🧠 Memory"), FillProcesses),
-            ("drives", Strings.T("💽 Ổ đĩa", "💽 Drives"), ShowDrives),
-            ("display", Strings.T("🖥️ Màn hình", "🖥️ Display"), () => FillGrid(SystemInfoService.GetDisplay())),
-            ("network", Strings.T("🌐 Mạng", "🌐 Network"), ShowNetwork),
-            ("other", Strings.T("🔌 Thiết bị khác", "🔌 Other Devices"), () => FillGrid(SystemInfoService.GetOtherDevices())),
+            ("overview", Strings.T("• Tổng quan", "• Overview"), () => FillGrid(SystemInfoService.GetOverview())),
+            ("os", Strings.T("• Hệ điều hành", "• Operating System"), () => FillGrid(SystemInfoService.GetOperatingSystem())),
+            ("devices", Strings.T("⚙ Thiết bị hệ thống", "⚙ System Devices"), () => FillGrid(SystemInfoService.GetSystemDevices())),
+            ("memory", Strings.T("■ Bộ nhớ", "■ Memory"), FillProcesses),
+            ("drives", Strings.T("• Ổ đĩa", "• Drives"), ShowDrives),
+            ("display", Strings.T("■ Màn hình", "■ Display"), () => FillGrid(SystemInfoService.GetDisplay())),
+            ("network", Strings.T("● Mạng", "● Network"), ShowNetwork),
+            ("other", Strings.T("• Thiết bị khác", "• Other Devices"), () => FillGrid(SystemInfoService.GetOtherDevices())),
         };
 
         Action currentLoad = () => { };
@@ -323,8 +323,8 @@ internal static class TabSystemInfo
         {
             var (destRoot, isSingleDrive) = SystemInfoService.GetDefaultReportRoot();
             string warn = isSingleDrive
-                ? Strings.T("\n\n⚠️ Máy chỉ có 1 ổ đĩa nên báo cáo nằm cùng ổ với Windows — nếu ổ cứng hỏng sẽ mất luôn. Nên copy file này ra USB/ổ ngoài để an toàn.",
-                             "\n\n⚠️ This machine has only one drive, so the report sits on the same drive as Windows — copy it to a USB/external drive for real safety.")
+                ? Strings.T("\n\n! Máy chỉ có 1 ổ đĩa nên báo cáo nằm cùng ổ với Windows — nếu ổ cứng hỏng sẽ mất luôn. Nên copy file này ra USB/ổ ngoài để an toàn.",
+                             "\n\n! This machine has only one drive, so the report sits on the same drive as Windows — copy it to a USB/external drive for real safety.")
                 : "";
             var icon = isSingleDrive ? MessageBoxIcon.Warning : MessageBoxIcon.Question;
             var confirm = MessageBox.Show(

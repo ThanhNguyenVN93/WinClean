@@ -24,7 +24,7 @@ internal static class TabGameMode
 
         var toggle = new Guna2ToggleSwitch { Enabled = false };
         var row = SettingRow(
-            Strings.T("🎮 Chế độ Hiệu năng cao", "🎮 High Performance Mode"),
+            Strings.T("► Chế độ Hiệu năng cao", "► High Performance Mode"),
             Strings.T("Bật để chuyển Power Plan sang Hiệu năng cao (chơi game, làm nặng). Tắt để về Cân bằng (tiết kiệm điện, mát máy hơn).",
                       "Turn on to switch to the High Performance power plan (gaming, heavy work). Turn off for Balanced (power saving, cooler)."),
             toggle);
@@ -39,8 +39,8 @@ internal static class TabGameMode
             toggle.Checked = mode == PowerModeKind.HighPerformance;
             lblStatus.Text = mode switch
             {
-                PowerModeKind.HighPerformance => Strings.T("🚀 Đang bật: Hiệu năng cao", "🚀 Currently: High Performance"),
-                PowerModeKind.Balanced => Strings.T("⚖️ Đang bật: Cân bằng", "⚖️ Currently: Balanced"),
+                PowerModeKind.HighPerformance => Strings.T("► Đang bật: Hiệu năng cao", "► Currently: High Performance"),
+                PowerModeKind.Balanced => Strings.T("⚖ Đang bật: Cân bằng", "⚖ Currently: Balanced"),
                 _ => Strings.T("❓ Đang dùng Power Plan khác (không phải Hiệu năng cao / Cân bằng)", "❓ Using a different Power Plan (not High Performance / Balanced)")
             };
             syncing = false;
@@ -84,7 +84,7 @@ internal static class TabGameMode
 
         var boosterToggle = new Guna2ToggleSwitch();
         var boosterRow = SettingRow(
-            Strings.T("🚀 Game Booster tự động", "🚀 Automatic Game Booster"),
+            Strings.T("► Game Booster tự động", "► Automatic Game Booster"),
             Strings.T("Tự phát hiện khi có game chạy toàn màn hình: tạm hạ độ ưu tiên + dọn RAM app nền, chuyển Hiệu năng cao. Tự khôi phục khi thoát game, không cần thao tác gì thêm.",
                       "Auto-detects a fullscreen game: temporarily lowers priority + trims RAM of background apps, switches to High Performance. Auto-restores everything when the game exits - no extra steps."),
             boosterToggle);
@@ -151,8 +151,8 @@ internal static class TabGameMode
                 }
                 AppDataService.WriteLog("GameBooster", "Boost", $"{result.GameProcessName}: {result.TrimmedProcesses} tiến trình, ~{result.FreedMb}MB");
                 lblBoostStatus.Text = Strings.T(
-                    $"🟢 Đang tăng tốc cho {result.GameProcessName} - hạ ưu tiên {result.TrimmedProcesses} tiến trình nền, giải phóng ~{result.FreedMb}MB RAM",
-                    $"🟢 Boosting {result.GameProcessName} - lowered priority of {result.TrimmedProcesses} background processes, freed ~{result.FreedMb}MB RAM");
+                    $"• Đang tăng tốc cho {result.GameProcessName} - hạ ưu tiên {result.TrimmedProcesses} tiến trình nền, giải phóng ~{result.FreedMb}MB RAM",
+                    $"• Boosting {result.GameProcessName} - lowered priority of {result.TrimmedProcesses} background processes, freed ~{result.FreedMb}MB RAM");
             }
             finally
             {
@@ -165,7 +165,7 @@ internal static class TabGameMode
             if (boosterToggle.Checked)
             {
                 boosterTimer.Start();
-                lblBoostStatus.Text = Strings.T("👀 Đang theo dõi - chưa phát hiện game toàn màn hình", "👀 Watching - no fullscreen game detected yet");
+                lblBoostStatus.Text = Strings.T("• Đang theo dõi - chưa phát hiện game toàn màn hình", "• Watching - no fullscreen game detected yet");
             }
             else
             {

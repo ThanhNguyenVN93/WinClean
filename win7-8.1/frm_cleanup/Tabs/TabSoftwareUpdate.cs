@@ -31,8 +31,8 @@ internal static class TabSoftwareUpdate
             Padding = new Padding(0, 4, 0, 8),
         };
 
-        var btnScan = Button(Strings.T("🔍 Quét bản cập nhật", "🔍 Scan for Updates"), ButtonKind.Primary);
-        var btnUpdateSelected = Button(Strings.T("⬆️ Cập nhật đã chọn", "⬆️ Update Selected"), ButtonKind.Primary, enabled: false);
+        var btnScan = Button(Strings.T("• Quét bản cập nhật", "• Scan for Updates"), ButtonKind.Primary);
+        var btnUpdateSelected = Button(Strings.T("⬆ Cập nhật đã chọn", "⬆ Update Selected"), ButtonKind.Primary, enabled: false);
         var btnStop = Button(Strings.T("⛔ Dừng", "⛔ Stop"), ButtonKind.Danger, enabled: false);
         var chkIncludeBeta = new CheckBox
         {

@@ -14,7 +14,7 @@ internal static class TabWifiPasswords
     {
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
 
-        var btnRescan = Button(Strings.T("🔄 Quét lại", "🔄 Rescan"), ButtonKind.Primary);
+        var btnRescan = Button(Strings.T("↻ Quét lại", "↻ Rescan"), ButtonKind.Primary);
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 0, 0, 8) };
         toolbar.Controls.Add(btnRescan);
 
@@ -56,7 +56,7 @@ internal static class TabWifiPasswords
                     Margin = new Padding(0, 0, 0, 10),
                 };
 
-                var btnCopy = Button(Strings.T("📋 Copy", "📋 Copy"), ButtonKind.Default);
+                var btnCopy = Button(Strings.T("■ Copy", "■ Copy"), ButtonKind.Default);
                 btnCopy.Dock = DockStyle.Right;
                 btnCopy.Width = 90;
                 btnCopy.Margin = new Padding(8, 0, 0, 0);
@@ -85,7 +85,7 @@ internal static class TabWifiPasswords
                 if (string.IsNullOrEmpty(p.Password)) lblPassword.Text = Strings.T("(mạng mở)", "(open network)");
 
                 var infoPanel = new Panel { Dock = DockStyle.Fill };
-                var lblName = new Label { Dock = DockStyle.Top, Height = 24, Font = Theme.FontCardTitle, ForeColor = Theme.TitleText, Text = "📶 " + p.Name, AutoEllipsis = true };
+                var lblName = new Label { Dock = DockStyle.Top, Height = 24, Font = Theme.FontCardTitle, ForeColor = Theme.TitleText, Text = "● " + p.Name, AutoEllipsis = true };
                 var lblAuth = new Label { Dock = DockStyle.Top, Height = 20, Font = Theme.FontSmall, ForeColor = Theme.MutedText, Text = p.Authentication, AutoEllipsis = true };
                 infoPanel.Controls.Add(lblAuth);
                 infoPanel.Controls.Add(lblName);

@@ -60,7 +60,7 @@ public static class DiskAnalyzerService
             foreach (var f in fileChildren) node.Children.Remove(f);
             node.Children.Add(new DiskNode
             {
-                Name = Strings.T($"📄 {fileChildren.Count} file lẻ", $"📄 {fileChildren.Count} loose files"),
+                Name = Strings.T($"■ {fileChildren.Count} file lẻ", $"■ {fileChildren.Count} loose files"),
                 FullPath = node.FullPath,
                 IsDirectory = false,
                 IsAggregate = true,
@@ -155,7 +155,7 @@ public static class DiskAnalyzerService
         {
             node.Children.Add(new DiskNode
             {
-                Name = Strings.T($"📄 {looseFilesCount} file lẻ", $"📄 {looseFilesCount} loose files"),
+                Name = Strings.T($"■ {looseFilesCount} file lẻ", $"■ {looseFilesCount} loose files"),
                 FullPath = path,
                 IsDirectory = false,
                 IsAggregate = true,

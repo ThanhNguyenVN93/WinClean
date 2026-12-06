@@ -26,11 +26,11 @@ internal static class TabTracks
             cts.Dispose();
         };
 
-        var btnScan = Button(Strings.T("🔍 Quét dấu vết", "🔍 Scan Tracks"), ButtonKind.Primary);
-        var btnClean = Button(Strings.T("🧹 Xóa mục đã chọn", "🧹 Erase Selected"), ButtonKind.Danger, enabled: false);
+        var btnScan = Button(Strings.T("• Quét dấu vết", "• Scan Tracks"), ButtonKind.Primary);
+        var btnClean = Button(Strings.T("• Xóa mục đã chọn", "• Erase Selected"), ButtonKind.Danger, enabled: false);
         var btnSelectAll = Button(Strings.T("☑ Chọn tất cả", "☑ Select All"));
         var btnDeselectAll = Button(Strings.T("☐ Bỏ chọn tất cả", "☐ Deselect All"));
-        var btnDefault = Button(Strings.T("⭐ Mặc định", "⭐ Default"));
+        var btnDefault = Button(Strings.T("★ Mặc định", "★ Default"));
 
         var toolbar = new FlowLayoutPanel
         {

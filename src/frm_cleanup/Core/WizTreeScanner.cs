@@ -121,15 +121,22 @@ internal static class WizTreeScanner
     private static bool TryFindExecutable(out string exePath)
     {
         string baseDir = AppContext.BaseDirectory;
-        string[] candidates =
-        {
-            Path.Combine(baseDir, "wiztree64.exe"),
-            Path.Combine(baseDir, "Tools", "wiztree64.exe"),
-            Path.Combine(baseDir, "wiztree.exe"),
-            Path.Combine(baseDir, "Tools", "wiztree.exe"),
-            Path.Combine(InstallDir, "wiztree64.exe"),
-            Path.Combine(InstallDir, "wiztree.exe"),
-        };
+        string[] candidates = Environment.Is64BitOperatingSystem
+            ? new[]
+            {
+                Path.Combine(baseDir, "wiztree64.exe"),
+                Path.Combine(baseDir, "Tools", "wiztree64.exe"),
+                Path.Combine(baseDir, "wiztree.exe"),
+                Path.Combine(baseDir, "Tools", "wiztree.exe"),
+                Path.Combine(InstallDir, "wiztree64.exe"),
+                Path.Combine(InstallDir, "wiztree.exe"),
+            }
+            : new[]
+            {
+                Path.Combine(baseDir, "wiztree.exe"),
+                Path.Combine(baseDir, "Tools", "wiztree.exe"),
+                Path.Combine(InstallDir, "wiztree.exe"),
+            };
         foreach (var c in candidates)
         {
             if (File.Exists(c) && VerifyAuthenticodeSignature(c)) { exePath = c; return true; }

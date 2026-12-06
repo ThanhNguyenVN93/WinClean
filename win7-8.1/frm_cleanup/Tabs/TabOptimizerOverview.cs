@@ -11,15 +11,15 @@ internal static class TabOptimizerOverview
 {
     private static readonly (string Icon, string TabKey, string Title, string Desc)[] Items =
     {
-        ("🚀", "startup", Strings.T("Khởi động cùng Win", "Startup Manager"), Strings.T("Quản lý ứng dụng tự chạy khi mở Windows, kèm mức ảnh hưởng", "Manage startup apps, with impact rating")),
-        ("🖱️", "contextmenu", Strings.T("Menu chuột phải", "Context Menu Cleaner"), Strings.T("Dọn các mục rác trong menu chuột phải do phần mềm cũ để lại", "Clean up leftover right-click menu entries")),
-        ("🎮", "gamemode", Strings.T("Game/Hiệu năng", "Game/Performance Mode"), Strings.T("Chuyển nhanh giữa Power Plan Hiệu năng cao và Cân bằng", "Switch between High Performance and Balanced power plans")),
-        ("🧠", "memory", Strings.T("Tối ưu RAM", "Memory Optimizer"), Strings.T("Giải phóng bộ nhớ đệm RAM đang dư thừa", "Free unused RAM working sets")),
-        ("🔗", "tools", Strings.T("Sửa Shortcut lỗi", "Shortcut Fixer"), Strings.T("Quét và xóa các shortcut bị hỏng trên Desktop / Start Menu", "Scan and remove broken shortcuts")),
-        ("🌐", "network", Strings.T("Tối ưu Mạng", "Network Optimizer"), Strings.T("Làm mới DNS, reset Winsock/TCP-IP, đổi DNS nhanh", "Flush DNS, reset Winsock/TCP-IP, switch DNS")),
-        ("🛠️", "services", Strings.T("Tối ưu Dịch vụ", "Service Optimizer"), Strings.T("Quản lý và tắt các Windows Service không cần thiết", "Manage and disable unnecessary Windows Services")),
-        ("⏱️", "boottime", Strings.T("Phân tích khởi động", "Boot Time Analyzer"), Strings.T("Phân tích xu hướng thời gian khởi động Windows", "Analyze Windows boot time trends")),
-        ("📅", "scheduledtasks", Strings.T("Lịch tác vụ", "Task Scheduler"), Strings.T("Quản lý và tắt các tác vụ lên lịch không cần thiết", "Manage and disable unnecessary scheduled tasks")),
+        ("►", "startup", Strings.T("Khởi động cùng Win", "Startup Manager"), Strings.T("Quản lý ứng dụng tự chạy khi mở Windows, kèm mức ảnh hưởng", "Manage startup apps, with impact rating")),
+        ("►", "contextmenu", Strings.T("Menu chuột phải", "Context Menu Cleaner"), Strings.T("Dọn các mục rác trong menu chuột phải do phần mềm cũ để lại", "Clean up leftover right-click menu entries")),
+        ("►", "gamemode", Strings.T("Game/Hiệu năng", "Game/Performance Mode"), Strings.T("Chuyển nhanh giữa Power Plan Hiệu năng cao và Cân bằng", "Switch between High Performance and Balanced power plans")),
+        ("■", "memory", Strings.T("Tối ưu RAM", "Memory Optimizer"), Strings.T("Giải phóng bộ nhớ đệm RAM đang dư thừa", "Free unused RAM working sets")),
+        ("•", "tools", Strings.T("Sửa Shortcut lỗi", "Shortcut Fixer"), Strings.T("Quét và xóa các shortcut bị hỏng trên Desktop / Start Menu", "Scan and remove broken shortcuts")),
+        ("●", "network", Strings.T("Tối ưu Mạng", "Network Optimizer"), Strings.T("Làm mới DNS, reset Winsock/TCP-IP, đổi DNS nhanh", "Flush DNS, reset Winsock/TCP-IP, switch DNS")),
+        ("⚙", "services", Strings.T("Tối ưu Dịch vụ", "Service Optimizer"), Strings.T("Quản lý và tắt các Windows Service không cần thiết", "Manage and disable unnecessary Windows Services")),
+        ("•", "boottime", Strings.T("Phân tích khởi động", "Boot Time Analyzer"), Strings.T("Phân tích xu hướng thời gian khởi động Windows", "Analyze Windows boot time trends")),
+        ("■", "scheduledtasks", Strings.T("Lịch tác vụ", "Task Scheduler"), Strings.T("Quản lý và tắt các tác vụ lên lịch không cần thiết", "Manage and disable unnecessary scheduled tasks")),
     };
 
     public static Panel Build(Action<string> navigate)
