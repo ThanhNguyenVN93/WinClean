@@ -39,6 +39,30 @@ public static class DiskAnalyzerService
             // Ưu tiên quét siêu nhanh bằng WizTree CLI (đọc trực tiếp NTFS MFT) nếu người dùng có đặt wiztree64.exe
             // cạnh WinClean.exe hoặc trong thư mục Tools. Không tìm thấy/lỗi gì cũng rơi về bộ quét .NET bên dưới.
             onProgress?.Invoke(Strings.T("Đang chuẩn bị...", "Preparing..."));
+            if (MftScanner.TryScanDrive(rootPath, token, out var mftItems))
+            {
+                var rootNode = new DiskNode
+                {
+                    Name = rootPath,
+                    FullPath = rootPath,
+                    IsDirectory = true
+                };
+                long totalSize = 0;
+                foreach (var item in mftItems.OrderByDescending(x => x.Size))
+                {
+                    rootNode.Children.Add(new DiskNode
+                    {
+                        Name = item.Name,
+                        FullPath = item.FullPath,
+                        IsDirectory = item.IsDirectory,
+                        SizeBytes = item.Size
+                    });
+                    totalSize += item.Size;
+                }
+                rootNode.SizeBytes = totalSize;
+                return rootNode;
+            }
+
             var wizResult = await WizTreeScanner.ScanAsync(rootPath, token);
             if (wizResult != null)
             {
