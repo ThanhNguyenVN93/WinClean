@@ -14,6 +14,8 @@ namespace frm_cleanup.Tabs;
 
 internal static class TabFileEncrypter
 {
+    public static Action<string>? RequestAddTarget;
+
     public static Panel Build()
     {
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
@@ -168,6 +170,19 @@ internal static class TabFileEncrypter
         {
             btnStart.Enabled = items.Count > 0 && chkConfirmUnderstand.Checked;
         }
+
+        RequestAddTarget = path =>
+        {
+            if (root.IsDisposed || string.IsNullOrWhiteSpace(path)) return;
+            if (File.Exists(path) || Directory.Exists(path))
+            {
+                if (!items.Contains(path)) items.Add(path);
+                if (path.EndsWith(FileEncrypterService.Extension, StringComparison.OrdinalIgnoreCase))
+                    rdoDecrypt.Checked = true;
+                RefreshGrid();
+                UpdateStartEnabled();
+            }
+        };
 
         chkConfirmUnderstand.CheckedChanged += (_, _) => UpdateStartEnabled();
 

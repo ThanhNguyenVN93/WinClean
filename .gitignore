@@ -7,7 +7,10 @@ obj/
 
 ## Build output / publish artifacts
 publish/
+publish-*/
 *.pdb
+*.zip
+SHA256SUMS.txt
 
 ## OS
 Thumbs.db

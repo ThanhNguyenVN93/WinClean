@@ -16,6 +16,8 @@ namespace frm_cleanup.Tabs;
 /// động, không bao giờ đụng vào hive đang sống).</summary>
 internal static class TabDefrag
 {
+    public static Action<string>? RequestSelectDrive;
+
     public static Panel Build()
     {
         var root = new Panel { AutoScroll = true, Dock = DockStyle.Fill, BackColor = Theme.MainBg, Padding = new Padding(4) };
@@ -83,6 +85,15 @@ internal static class TabDefrag
         var lblMediaType = new Label { AutoSize = true, Font = Theme.FontSmall, ForeColor = Theme.MutedText, Margin = new Padding(4, 8, 0, 0) };
         var topBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 0, 0, 4) };
         topBar.Controls.AddRange(new Control[] { cmbDrive, lblMediaType });
+
+        RequestSelectDrive = path =>
+        {
+            if (page.IsDisposed || string.IsNullOrWhiteSpace(path)) return;
+            string? driveRoot = Path.GetPathRoot(path);
+            if (string.IsNullOrWhiteSpace(driveRoot)) return;
+            int idx = cmbDrive.FindStringExact(driveRoot);
+            if (idx >= 0) cmbDrive.SelectedIndex = idx;
+        };
 
         var btnAnalyze = Button(Strings.T("🔍 Phân tích", "🔍 Analyze"));
         var btnOptimize = Button(Strings.T("▶️ Tối ưu hoá ngay", "▶️ Optimize Now"), ButtonKind.Primary);

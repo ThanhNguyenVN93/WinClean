@@ -17,6 +17,7 @@ internal static class TabDiskAnalyzer
 {
     /// <summary>Báo cho MainForm biết tab này đang quét hay không, để cảnh báo trước khi thoát app giữa chừng.</summary>
     public static event Action<bool>? ScanningChanged;
+    public static Action<string>? RequestScan;
 
     // Cache kết quả quét theo đường dẫn gốc, sống trong suốt phiên làm việc (static) — tránh quét lại từ đầu khi
     // người dùng chuyển qua ổ khác rồi quay lại ổ cũ (quét lại tốn thời gian y như lần đầu vì OS có thể đã đẩy
@@ -467,6 +468,13 @@ internal static class TabDiskAnalyzer
         {
             if (cmbDrive.SelectedItem is string drive)
                 StartScan(drive);
+        };
+
+        RequestScan = path =>
+        {
+            if (root.IsDisposed || string.IsNullOrWhiteSpace(path)) return;
+            if (Directory.Exists(path))
+                StartScan(path);
         };
 
         btnRefresh.Click += (_, _) =>

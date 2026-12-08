@@ -45,13 +45,16 @@ public static class SystemRestoreService
     {
         string safeDesc = description.Replace("'", "''");
         var (exitCode, output, error) = RunPowerShell(
-            $"Checkpoint-Computer -Description '{safeDesc}' -RestorePointType MODIFY_SETTINGS");
+            $"$ProgressPreference = 'SilentlyContinue'; Checkpoint-Computer -Description '{safeDesc}' -RestorePointType MODIFY_SETTINGS");
 
         if (exitCode == 0 && string.IsNullOrWhiteSpace(error))
             return (true, Strings.T("Đã tạo điểm khôi phục thành công.", "Restore point created successfully."));
 
-        // Windows mặc định giới hạn tạo tối đa 1 điểm/24h - lỗi này thường gặp nhất
-        if (error.Contains("frequently", StringComparison.OrdinalIgnoreCase) || output.Contains("frequently", StringComparison.OrdinalIgnoreCase))
+        // Windows mặc định giới hạn tạo tối đa 1 điểm/24h (1440 phút) - lỗi này thường gặp nhất
+        if (error.Contains("frequently", StringComparison.OrdinalIgnoreCase) ||
+            output.Contains("frequently", StringComparison.OrdinalIgnoreCase) ||
+            error.Contains("1440 minutes", StringComparison.OrdinalIgnoreCase) ||
+            output.Contains("1440 minutes", StringComparison.OrdinalIgnoreCase))
             return (false, Strings.T("Windows giới hạn chỉ tạo 1 điểm khôi phục mỗi 24 giờ. Đã có điểm nào đó tạo gần đây rồi.",
                 "Windows only allows creating one restore point every 24 hours. One was likely already created recently."));
 

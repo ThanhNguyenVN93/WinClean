@@ -19,6 +19,7 @@ public partial class MainForm : Form
     {
         ["oneclick"] = new("⚡", Strings.T("Bảo trì 1-Click", "1-Click Maintenance"), Strings.T("Quét và sửa chữa hệ thống chỉ với một lần bấm", "Scan and repair your system in one click")),
         ["registry"] = new("🗂️", Strings.T("Dọn dẹp Registry", "Registry Cleaner"), Strings.T("Quét và sửa các khóa registry lỗi", "Scan and fix invalid registry entries")),
+        ["regfinder"] = new("🔎", Strings.T("Tìm Registry", "Registry Finder"), Strings.T("Tìm kiếm, mở trong RegEdit và xóa khóa/giá trị Registry theo từ khóa", "Search, open in RegEdit, and delete Registry keys/values by keyword")),
         ["tracks"] = new("👁️", Strings.T("Xóa dấu vết", "Tracks Eraser"), Strings.T("Xóa lịch sử trình duyệt, Windows và ứng dụng", "Erase Windows, browser, and app activity tracks")),
         ["temp"] = new("🗑️", Strings.T("Dọn file tạm", "Temporary Files Cleaner"), Strings.T("Dọn file tạm, cache trình duyệt và ứng dụng", "Clean temporary files and caches")),
         ["duplicates"] = new("🧩", Strings.T("Tìm file trùng lặp", "Duplicate File Finder"), Strings.T("Tìm và xóa các file trùng lặp để giải phóng dung lượng", "Find and remove duplicate files to free up disk space")),
@@ -58,6 +59,7 @@ public partial class MainForm : Form
         ["quicksearch"] = new("🔎", Strings.T("Tìm nhanh", "Quick Search"), Strings.T("Tìm file/thư mục theo tên trên toàn bộ ổ đĩa", "Find files/folders by name across all drives")),
         ["fileencrypter"] = new("🔒", Strings.T("Mã hoá file", "File Encrypter"), Strings.T("Mã hoá/giải mã file bằng mật khẩu (AES-256), lưu đuôi riêng của WinClean", "Encrypt/decrypt files with a password (AES-256), saved with WinClean's own extension")),
         ["filesplitter"] = new("✂️", Strings.T("Chia/ghép file", "File Splitter"), Strings.T("Chia file lớn thành nhiều phần nhỏ, ghép lại bằng manifest riêng của WinClean", "Split a large file into smaller parts, merge back using WinClean's own manifest")),
+        ["archive"] = new("🗜️", Strings.T("Nén & Giải nén (7-Zip)", "Compress & Extract (7-Zip)"), Strings.T("Nén và giải nén file/thư mục bằng nhân 7-Zip (7z, zip, tar)", "Compress and extract files/folders using 7-Zip engine (7z, zip, tar)")),
         ["fileundelete"] = new("🧲", Strings.T("Khôi phục file đã xóa", "File Undelete"), Strings.T("Khôi phục file đã xóa qua Recycle Bin, Previous Versions (VSS), hoặc dò sâu theo sector trên HDD", "Recover deleted files via Recycle Bin, Previous Versions (VSS), or deep sector scan on HDDs")),
         ["defrag"] = new("🧹", Strings.T("Chống phân mảnh", "Defrag"), Strings.T("Chống phân mảnh ổ đĩa (Optimize-Volume) và nén registry an toàn (lên lịch áp dụng lúc khởi động)", "Disk defrag (Optimize-Volume) and safe registry compaction (scheduled at next boot)")),
         ["systemrestore"] = new("↩️", Strings.T("Điểm khôi phục", "System Restore"), Strings.T("Tạo điểm khôi phục hệ thống, xem danh sách, mở trình khôi phục gốc của Windows", "Create a system restore point, view the list, open Windows' own restore wizard")),
@@ -109,8 +111,14 @@ public partial class MainForm : Form
     {
         try
         {
+            using var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("wiztree_portable.zip");
+            if (stream == null) return;
+
             string baseDir = AppContext.BaseDirectory;
-            string toolsDir = Path.Combine(baseDir, "Tools");
+            string toolsDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "WinClean",
+                "Tools");
             if (File.Exists(Path.Combine(baseDir, "wiztree64.exe")) ||
                 File.Exists(Path.Combine(baseDir, "wiztree.exe")) ||
                 File.Exists(Path.Combine(toolsDir, "wiztree64.exe")) ||
@@ -118,10 +126,6 @@ public partial class MainForm : Form
                 return;
 
             Directory.CreateDirectory(toolsDir);
-            try { File.SetAttributes(toolsDir, File.GetAttributes(toolsDir) | FileAttributes.Hidden); } catch { }
-
-            using var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("wiztree_portable.zip");
-            if (stream == null) return;
 
             using var archive = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Read);
             foreach (var entry in archive.Entries)
@@ -181,10 +185,9 @@ public partial class MainForm : Form
         StartHealthAlertTimer();
         StartSingleInstancePipeListener();
 
-        if (!string.IsNullOrWhiteSpace(Program.PendingScanFolder) && System.IO.Directory.Exists(Program.PendingScanFolder))
+        if (!string.IsNullOrWhiteSpace(Program.PendingAction) && !string.IsNullOrWhiteSpace(Program.PendingTarget))
         {
-            SwitchTab("duplicates");
-            Tabs.TabDuplicateFiles.RequestScan?.Invoke(Program.PendingScanFolder);
+            HandleContextMenuAction(Program.PendingAction, Program.PendingTarget);
         }
         else
         {
@@ -276,13 +279,13 @@ public partial class MainForm : Form
                         {
                             if (IsDisposed) return;
                             RestoreFromTray();
-                            if (msg.StartsWith("SCAN:", StringComparison.Ordinal))
+                            if (msg.StartsWith("ACTION:", StringComparison.Ordinal))
                             {
-                                string folder = msg[5..];
-                                if (!string.IsNullOrWhiteSpace(folder) && System.IO.Directory.Exists(folder))
+                                var payload = msg[7..];
+                                int sep = payload.IndexOf('|');
+                                if (sep > 0)
                                 {
-                                    SwitchTab("duplicates");
-                                    Tabs.TabDuplicateFiles.RequestScan?.Invoke(folder);
+                                    HandleContextMenuAction(payload[..sep], payload[(sep + 1)..]);
                                 }
                             }
                         });
@@ -301,6 +304,81 @@ public partial class MainForm : Form
                 }
             }
         }, token);
+    }
+
+    private void HandleContextMenuAction(string action, string target)
+    {
+        switch (action.ToLowerInvariant())
+        {
+            case "--scan-folder":
+                SwitchTab("duplicates");
+                if (System.IO.Directory.Exists(target))
+                    Tabs.TabDuplicateFiles.RequestScan?.Invoke(target);
+                break;
+            case "--analyze-folder":
+                SwitchTab("diskanalyzer");
+                if (!string.IsNullOrWhiteSpace(target))
+                    Tabs.TabDiskAnalyzer.RequestScan?.Invoke(target);
+                break;
+            case "--empty-folders":
+                SwitchTab("emptyfolders");
+                if (!string.IsNullOrWhiteSpace(target))
+                    Tabs.TabEmptyFolderFinder.RequestScan?.Invoke(target);
+                break;
+            case "--large-files":
+                SwitchTab("largefiles");
+                if (!string.IsNullOrWhiteSpace(target))
+                    Tabs.TabLargeFiles.RequestScan?.Invoke(target);
+                break;
+            case "--shred-file":
+                SwitchTab("fileshredder");
+                if (!string.IsNullOrWhiteSpace(target))
+                    Tabs.TabFileShredder.RequestAddTarget?.Invoke(target);
+                break;
+            case "--encrypt-file":
+                SwitchTab("fileencrypter");
+                if (!string.IsNullOrWhiteSpace(target))
+                    Tabs.TabFileEncrypter.RequestAddTarget?.Invoke(target);
+                break;
+            case "--unlock-file":
+                SwitchTab("filelockfinder");
+                if (!string.IsNullOrWhiteSpace(target))
+                    Tabs.TabFileLockFinder.RequestCheckTarget?.Invoke(target);
+                break;
+            case "--split-file":
+                SwitchTab("filesplitter");
+                if (!string.IsNullOrWhiteSpace(target))
+                    Tabs.TabFileSplitter.RequestTarget?.Invoke(target);
+                break;
+            case "--compress":
+                SwitchTab("archive");
+                if (!string.IsNullOrWhiteSpace(target))
+                    Tabs.TabArchive.RequestAction?.Invoke(target, false);
+                break;
+            case "--extract":
+                SwitchTab("archive");
+                if (!string.IsNullOrWhiteSpace(target))
+                    Tabs.TabArchive.RequestAction?.Invoke(target, true);
+                break;
+            case "--check-disk":
+                SwitchTab("checkdisk");
+                if (!string.IsNullOrWhiteSpace(target))
+                    Tabs.TabCheckDisk.RequestSelectDrive?.Invoke(target);
+                break;
+            case "--defrag-drive":
+                SwitchTab("defrag");
+                if (!string.IsNullOrWhiteSpace(target))
+                    Tabs.TabDefrag.RequestSelectDrive?.Invoke(target);
+                break;
+            case "--undelete-drive":
+                SwitchTab("fileundelete");
+                if (!string.IsNullOrWhiteSpace(target))
+                    Tabs.TabFileUndelete.RequestSelectDrive?.Invoke(target);
+                break;
+            default:
+                SwitchTab("oneclick");
+                break;
+        }
     }
 
     private async Task CheckForUpdatesSilentAsync()
@@ -695,6 +773,7 @@ public partial class MainForm : Form
         var (cleanerGroup, cleanerLabel, cleanerItems) = BuildNavGroup(Strings.T("Dọn dẹp", "Cleaner"), new[]
         {
             ("registry", "🗂️", Strings.T("Dọn dẹp Registry", "Registry Cleaner"), (string?)null),
+            ("regfinder", "🔎", Strings.T("Tìm Registry", "Registry Finder"), (string?)null),
             ("tracks", "👁️", Strings.T("Xóa dấu vết", "Tracks Eraser"), (string?)null),
             ("temp", "🗑️", Strings.T("Dọn file tạm", "Temp Files"), (string?)null),
             ("duplicates", "🧩", Strings.T("File trùng lặp", "Duplicate Files"), (string?)null),
@@ -706,6 +785,7 @@ public partial class MainForm : Form
             ("quicksearch", "🔎", Strings.T("Tìm nhanh", "Quick Search"), (string?)null),
             ("fileencrypter", "🔒", Strings.T("Mã hoá file", "File Encrypter"), (string?)null),
             ("filesplitter", "✂️", Strings.T("Chia/ghép file", "File Splitter"), (string?)null),
+            ("archive", "🗜️", Strings.T("Nén & Giải nén", "Compress & Extract"), (string?)null),
             ("fileundelete", "🧲", Strings.T("Khôi phục file đã xóa", "File Undelete"), (string?)null),
             ("defrag", "🧹", Strings.T("Chống phân mảnh", "Defrag"), (string?)null),
         });
@@ -1234,6 +1314,7 @@ public partial class MainForm : Form
     {
         AddTab("oneclick", TabOneClick.Build);
         AddTab("registry", TabRegistry.Build);
+        AddTab("regfinder", TabRegistryFinder.Build);
         AddTab("tracks", TabTracks.Build);
         AddTab("temp", TabTemp.Build);
         AddTab("duplicates", TabDuplicateFiles.Build);
@@ -1254,6 +1335,7 @@ public partial class MainForm : Form
         AddTab("uninstaller", TabUninstaller.Build);
         AddTab("fontmanager", TabFontManager.Build);
         AddTab("filelockfinder", TabFileLockFinder.Build);
+        AddTab("archive", () => new Tabs.TabArchive());
         AddTab("benchmark", TabBenchmark.Build);
         AddTab("windowsupdate", TabWindowsUpdate.Build);
         AddTab("driverbackup", TabDriverBackup.Build);

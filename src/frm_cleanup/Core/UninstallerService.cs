@@ -5,6 +5,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.ServiceProcess;
+using System.Text;
 using System.Threading.Tasks;
 
 namespace frm_cleanup.Core;
@@ -252,7 +254,7 @@ public static class UninstallerService
 
     public static bool LaunchUninstaller(InstalledAppInfo app)
     {
-        string cmd = !string.IsNullOrWhiteSpace(app.QuietUninstallString) ? app.QuietUninstallString : app.UninstallString;
+        string cmd = !string.IsNullOrWhiteSpace(app.UninstallString) ? app.UninstallString : app.QuietUninstallString;
         if (string.IsNullOrWhiteSpace(cmd)) return false;
 
         try
@@ -267,8 +269,35 @@ public static class UninstallerService
         }
     }
 
+    public static async Task<bool> LaunchUninstallerAndWaitAsync(InstalledAppInfo app)
+    {
+        string cmd = !string.IsNullOrWhiteSpace(app.UninstallString) ? app.UninstallString : app.QuietUninstallString;
+        if (string.IsNullOrWhiteSpace(cmd)) return false;
+
+        await Task.Run(() => TerminateAppProcessesAndServices(app));
+
+        try
+        {
+            var psi = new ProcessStartInfo("cmd.exe", $"/c {cmd}")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            using var proc = Process.Start(psi);
+            if (proc is null) return false;
+            await proc.WaitForExitAsync();
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public static bool ForceRemove(InstalledAppInfo app, bool deleteInstallFolder)
     {
+        TerminateAppProcessesAndServices(app);
+
         bool ok = true;
         try
         {
@@ -282,18 +311,184 @@ public static class UninstallerService
 
         if (deleteInstallFolder && !string.IsNullOrWhiteSpace(app.InstallLocation) && Directory.Exists(app.InstallLocation))
         {
-            try
-            {
-                Directory.Delete(app.InstallLocation, recursive: true);
-                RemoveEmptyParentFolders(app.InstallLocation);
-            }
-            catch
-            {
+            if (!TryDeleteDirectoryWithRetry(app.InstallLocation))
                 ok = false;
-            }
+            else
+                RemoveEmptyParentFolders(app.InstallLocation);
         }
 
         return ok;
+    }
+
+    private static bool TryDeleteDirectoryWithRetry(string path)
+    {
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                // Clear ReadOnly attributes that can block deletion
+                foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+                {
+                    try
+                    {
+                        var attr = File.GetAttributes(file);
+                        if ((attr & FileAttributes.ReadOnly) != 0)
+                            File.SetAttributes(file, attr & ~FileAttributes.ReadOnly);
+                    }
+                    catch { }
+                }
+                Directory.Delete(path, recursive: true);
+                return true;
+            }
+            catch
+            {
+                if (attempt < 2) System.Threading.Thread.Sleep(350);
+            }
+        }
+        return !Directory.Exists(path);
+    }
+
+    private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool QueryFullProcessImageName(IntPtr hProcess, uint dwFlags, StringBuilder lpExeName, ref uint lpdwSize);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr hObject);
+
+    private static string? TryGetProcessExePath(int pid)
+    {
+        IntPtr hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (hProc == IntPtr.Zero) return null;
+        try
+        {
+            var sb = new StringBuilder(1024);
+            uint size = (uint)sb.Capacity;
+            return QueryFullProcessImageName(hProc, 0, sb, ref size) ? sb.ToString() : null;
+        }
+        finally
+        {
+            CloseHandle(hProc);
+        }
+    }
+
+    private static string? ResolveAppFolder(InstalledAppInfo app)
+    {
+        string? candidate = null;
+        if (!string.IsNullOrWhiteSpace(app.InstallLocation) && Directory.Exists(app.InstallLocation))
+        {
+            candidate = Path.GetFullPath(app.InstallLocation).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+        else
+        {
+            string rawCmd = !string.IsNullOrWhiteSpace(app.UninstallString) ? app.UninstallString : app.QuietUninstallString;
+            string? exe = ExtractExePathFromCommand(rawCmd);
+            if (!string.IsNullOrEmpty(exe) && File.Exists(exe))
+                candidate = Path.GetDirectoryName(exe)?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+
+        if (string.IsNullOrWhiteSpace(candidate)) return null;
+
+        // Never treat system or top-level root folders as the app's own folder
+        string[] protectedRoots =
+        {
+            Path.GetPathRoot(candidate) ?? "",
+            Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            Environment.GetFolderPath(Environment.SpecialFolder.System),
+            Environment.GetFolderPath(Environment.SpecialFolder.SystemX86),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            Environment.GetEnvironmentVariable("ProgramW6432") ?? "",
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+        };
+        if (protectedRoots.Any(r => !string.IsNullOrEmpty(r) &&
+            string.Equals(r.TrimEnd(Path.DirectorySeparatorChar), candidate, StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
+        return candidate;
+    }
+
+    private static string? ExtractExePathFromCommand(string cmd)
+    {
+        if (string.IsNullOrWhiteSpace(cmd)) return null;
+        cmd = cmd.Trim();
+        if (cmd.StartsWith('"'))
+        {
+            int end = cmd.IndexOf('"', 1);
+            if (end > 1) return cmd[1..end];
+        }
+        int exeIdx = cmd.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+        if (exeIdx > 0) return cmd[..(exeIdx + 4)].Trim();
+        return null;
+    }
+
+    public static void TerminateAppProcessesAndServices(InstalledAppInfo app)
+    {
+        string? appFolder = ResolveAppFolder(app);
+        if (string.IsNullOrWhiteSpace(appFolder)) return;
+
+        string folderPrefix = appFolder + Path.DirectorySeparatorChar;
+        string? uninstallerExe = ExtractExePathFromCommand(!string.IsNullOrWhiteSpace(app.QuietUninstallString) ? app.QuietUninstallString : app.UninstallString);
+
+        // 1. Stop any Windows services whose binary resides inside the app's install folder
+        try
+        {
+            using var servicesKey = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services");
+            if (servicesKey != null)
+            {
+                foreach (var svcName in servicesKey.GetSubKeyNames())
+                {
+                    try
+                    {
+                        using var sub = servicesKey.OpenSubKey(svcName);
+                        string? imagePath = sub?.GetValue("ImagePath")?.ToString();
+                        if (string.IsNullOrWhiteSpace(imagePath)) continue;
+                        string expanded = Environment.ExpandEnvironmentVariables(imagePath);
+                        string? svcExe = ExtractExePathFromCommand(expanded);
+                        if (string.IsNullOrEmpty(svcExe) || !svcExe.StartsWith(folderPrefix, StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        using var sc = new ServiceController(svcName);
+                        if (sc.Status != ServiceControllerStatus.Stopped && sc.Status != ServiceControllerStatus.StopPending)
+                        {
+                            sc.Stop();
+                            sc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(5));
+                        }
+                    }
+                    catch { }
+                }
+            }
+        }
+        catch { }
+
+        // 2. Kill all running processes (both 32-bit & 64-bit) whose exe resides inside the app's folder
+        int currentPid = Environment.ProcessId;
+        foreach (var proc in Process.GetProcesses())
+        {
+            try
+            {
+                if (proc.Id == currentPid || proc.Id <= 4) continue;
+                string? exePath = TryGetProcessExePath(proc.Id);
+                if (string.IsNullOrEmpty(exePath)) continue;
+                if (!exePath.StartsWith(folderPrefix, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!string.IsNullOrEmpty(uninstallerExe) &&
+                    string.Equals(exePath, uninstallerExe, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                proc.Kill(entireProcessTree: true);
+                proc.WaitForExit(3000);
+            }
+            catch { }
+            finally
+            {
+                proc.Dispose();
+            }
+        }
     }
 
     /// <summary>Sau khi xóa thư mục cài đặt, dọn luôn các thư mục cha (vd thư mục theo tên nhà phát hành như
@@ -304,6 +499,7 @@ public static class UninstallerService
         {
             Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
             Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            Environment.GetEnvironmentVariable("ProgramW6432") ?? "",
             Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles),
             Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFilesX86),
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
@@ -336,12 +532,36 @@ public static class UninstallerService
         }
     }
 
+    private static string StripVersionSuffix(string appName)
+    {
+        string cleaned = appName.Trim();
+        // Strip trailing arch/bitness tags like "(x86)", "(x64)", "(64-bit)", "(32-bit)"
+        cleaned = System.Text.RegularExpressions.Regex.Replace(
+            cleaned, @"\s*\((?:x86|x64|32-bit|64-bit)\)\s*$", "",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();
+        // Strip trailing version numbers like " 6.51", " v1.4.1.1026", " 24.08"
+        cleaned = System.Text.RegularExpressions.Regex.Replace(
+            cleaned, @"\s+v?\d+(?:\.\d+)+.*$", "",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();
+        return cleaned;
+    }
+
+    private static bool MatchesAppName(string candidateName, string appName, string baseName)
+    {
+        if (candidateName.Contains(appName, StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (baseName.Length >= 4 && candidateName.Contains(baseName, StringComparison.OrdinalIgnoreCase))
+            return true;
+        return false;
+    }
+
     public static Task<List<LeftoverItem>> ScanLeftoversAsync(string appName)
     {
         return Task.Run(() =>
         {
             var items = new List<LeftoverItem>();
             if (string.IsNullOrWhiteSpace(appName) || appName.Length < 3) return items;
+            string baseName = StripVersionSuffix(appName);
 
             // Leftover folders in common install/data roots (machine-wide)
             var roots = new List<string>
@@ -350,6 +570,12 @@ public static class UninstallerService
                 Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
                 Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
             };
+            string? progW6432 = Environment.GetEnvironmentVariable("ProgramW6432");
+            if (!string.IsNullOrWhiteSpace(progW6432) &&
+                !roots.Any(r => string.Equals(r, progW6432, StringComparison.OrdinalIgnoreCase)))
+            {
+                roots.Add(progW6432);
+            }
 
             // Quét cho tất cả user (giống Revo "All Users"), không chỉ user hiện tại
             string usersRoot = Path.GetDirectoryName(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) ?? @"C:\Users";
@@ -376,7 +602,7 @@ public static class UninstallerService
                     foreach (var dir in Directory.EnumerateDirectories(root))
                     {
                         var dirName = Path.GetFileName(dir);
-                        if (dirName.Contains(appName, StringComparison.OrdinalIgnoreCase))
+                        if (MatchesAppName(dirName, appName, baseName))
                             items.Add(new LeftoverItem { Path = dir });
                     }
                 }
@@ -410,7 +636,7 @@ public static class UninstallerService
                         bool isLnk = !isDir && entry.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase);
                         if (!isDir && !isLnk) continue;
                         var name = isDir ? Path.GetFileName(entry) : Path.GetFileNameWithoutExtension(entry);
-                        if (name.Contains(appName, StringComparison.OrdinalIgnoreCase))
+                        if (MatchesAppName(name, appName, baseName))
                         {
                             items.Add(new LeftoverItem { Path = entry, IsFile = isLnk });
                             if (isDir) matchedShortcutDirs.Add(entry);
@@ -441,15 +667,18 @@ public static class UninstallerService
                 }
             }
 
-            // Leftover registry subkeys under HKCU/HKLM Software
-            var regRoots = new (RegistryHive Hive, RegistryView View, string Path)[]
+            // Leftover registry subkeys under HKCU/HKLM Software and Uninstall keys
+            var regRoots = new (RegistryHive Hive, RegistryView View, string Path, bool CheckDisplayName)[]
             {
-                (RegistryHive.CurrentUser, RegistryView.Registry64, @"SOFTWARE"),
-                (RegistryHive.LocalMachine, RegistryView.Registry64, @"SOFTWARE"),
-                (RegistryHive.LocalMachine, RegistryView.Registry32, @"SOFTWARE"),
+                (RegistryHive.CurrentUser, RegistryView.Registry64, @"SOFTWARE", false),
+                (RegistryHive.LocalMachine, RegistryView.Registry64, @"SOFTWARE", false),
+                (RegistryHive.LocalMachine, RegistryView.Registry32, @"SOFTWARE", false),
+                (RegistryHive.CurrentUser, RegistryView.Registry64, UninstallKeyPath, true),
+                (RegistryHive.LocalMachine, RegistryView.Registry64, UninstallKeyPath, true),
+                (RegistryHive.LocalMachine, RegistryView.Registry32, UninstallKeyPath, true),
             };
 
-            foreach (var (hive, view, path) in regRoots)
+            foreach (var (hive, view, path, checkDisplayName) in regRoots)
             {
                 try
                 {
@@ -459,7 +688,20 @@ public static class UninstallerService
 
                     foreach (var subName in softwareKey.GetSubKeyNames())
                     {
-                        if (subName.Contains(appName, StringComparison.OrdinalIgnoreCase))
+                        bool matched = MatchesAppName(subName, appName, baseName);
+                        if (!matched && checkDisplayName)
+                        {
+                            try
+                            {
+                                using var subKey = softwareKey.OpenSubKey(subName);
+                                string? displayName = subKey?.GetValue("DisplayName")?.ToString();
+                                if (!string.IsNullOrWhiteSpace(displayName))
+                                    matched = MatchesAppName(displayName, appName, baseName);
+                            }
+                            catch { }
+                        }
+
+                        if (matched)
                             items.Add(new LeftoverItem { Path = $@"{path}\{subName}", IsRegistry = true, Hive = hive, View = view });
                     }
                 }

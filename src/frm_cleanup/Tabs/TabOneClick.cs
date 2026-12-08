@@ -327,28 +327,35 @@ internal static class TabOneClick
 
         async void RefreshHealth()
         {
+            if (card.IsDisposed) return;
             btnRefresh.Enabled = false;
-            var report = await HealthScoreService.ComputeAsync();
-            if (root.IsDisposed) return;
-
-            lblScore.Text = report.Score.ToString();
-            var (color, caption) = report.Score switch
+            try
             {
-                >= 80 => (Theme.Success, Strings.T("Tốt", "Good")),
-                >= 50 => (Theme.Warning, Strings.T("Trung bình", "Fair")),
-                _ => (Theme.Danger, Strings.T("Cần tối ưu", "Needs attention")),
-            };
-            lblScore.ForeColor = color;
-            lblScoreCaption.Text = caption;
+                var report = await HealthScoreService.ComputeAsync();
+                if (root.IsDisposed) return;
 
-            lblRam.Text = Strings.T($"🧠 RAM: {report.RamUsedPercent}% đang dùng", $"🧠 RAM: {report.RamUsedPercent}% used");
-            lblDisk.Text = Strings.T($"💾 Ổ đĩa: {report.DiskFreePercent:F0}% trống", $"💾 Disk: {report.DiskFreePercent:F0}% free");
-            lblStartup.Text = Strings.T($"🚀 Khởi động: {report.StartupEnabledCount} mục", $"🚀 Startup: {report.StartupEnabledCount} items");
-            lblServices.Text = Strings.T($"🛠️ Service: {report.ServicesOptimizable} chưa tối ưu", $"🛠️ Services: {report.ServicesOptimizable} unoptimized");
+                lblScore.Text = report.Score.ToString();
+                var (color, caption) = report.Score switch
+                {
+                    >= 80 => (Theme.Success, Strings.T("Tốt", "Good")),
+                    >= 50 => (Theme.Warning, Strings.T("Trung bình", "Fair")),
+                    _ => (Theme.Danger, Strings.T("Cần tối ưu", "Needs attention")),
+                };
+                lblScore.ForeColor = color;
+                lblScoreCaption.Text = caption;
 
-            tipsBox.Text = string.Join(Environment.NewLine, report.Tips.Select(t => "• " + t));
+                lblRam.Text = Strings.T($"🧠 RAM: {report.RamUsedPercent}% đang dùng", $"🧠 RAM: {report.RamUsedPercent}% used");
+                lblDisk.Text = Strings.T($"💾 Ổ đĩa: {report.DiskFreePercent:F0}% trống", $"💾 Disk: {report.DiskFreePercent:F0}% free");
+                lblStartup.Text = Strings.T($"🚀 Khởi động: {report.StartupEnabledCount} mục", $"🚀 Startup: {report.StartupEnabledCount} items");
+                lblServices.Text = Strings.T($"🛠️ Service: {report.ServicesOptimizable} chưa tối ưu", $"🛠️ Services: {report.ServicesOptimizable} unoptimized");
 
-            btnRefresh.Enabled = true;
+                tipsBox.Text = string.Join(Environment.NewLine, report.Tips.Select(t => "• " + t));
+            }
+            catch { }
+            finally
+            {
+                if (!root.IsDisposed) btnRefresh.Enabled = true;
+            }
         }
 
         RefreshHealth();

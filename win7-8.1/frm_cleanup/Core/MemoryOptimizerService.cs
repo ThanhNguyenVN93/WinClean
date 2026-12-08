@@ -65,7 +65,17 @@ public static class MemoryOptimizerService
     public static List<ProcessMemoryInfo> GetTopProcessesByMemory(int count = 8)
     {
         var grouped = new Dictionary<string, (long Mb, int Pid)>(StringComparer.OrdinalIgnoreCase);
-        foreach (var proc in Process.GetProcesses())
+        Process[] processes;
+        try
+        {
+            processes = Process.GetProcesses();
+        }
+        catch
+        {
+            return new List<ProcessMemoryInfo>();
+        }
+
+        foreach (var proc in processes)
         {
             try
             {
@@ -99,7 +109,11 @@ public static class MemoryOptimizerService
             var before = GetMemorySnapshot();
             int trimmed = 0;
 
-            foreach (var proc in Process.GetProcesses())
+            Process[] processes;
+            try { processes = Process.GetProcesses(); }
+            catch { return (0, 0); }
+
+            foreach (var proc in processes)
             {
                 try
                 {

@@ -203,13 +203,31 @@ internal static class TabUninstaller
                 AppDataService.WriteLog("Uninstaller", "CreateRestorePoint", $"{app.Name}: {rpMsg}", rpOk ? LogLevel.Info : LogLevel.Warning);
                 if (root.IsDisposed) return;
 
-                StartBusy(Strings.T("Đang khởi chạy trình gỡ cài đặt...", "Launching the uninstaller..."));
-                bool launched = UninstallerService.LaunchUninstaller(app);
-                StopBusy();
+                StartBusy(Strings.T("Đang chạy trình gỡ cài đặt...", "Running the uninstaller..."));
+                bool launched = await UninstallerService.LaunchUninstallerAndWaitAsync(app);
+                if (root.IsDisposed) return;
+
                 if (launched)
+                {
                     AppDataService.WriteLog("Uninstaller", "Launch", app.Name);
+                    StartBusy(Strings.T("Đang quét rác còn sót lại...", "Scanning for leftovers..."));
+                    var leftovers = await UninstallerService.ScanLeftoversAsync(app.Name);
+                    if (root.IsDisposed) return;
+                    StopBusy();
+
+                    if (leftovers.Count > 0)
+                    {
+                        using var dlg = BuildLeftoverDialog(app.Name, leftovers);
+                        dlg.ShowDialog(root);
+                    }
+
+                    RefreshList();
+                }
                 else
+                {
+                    StopBusy();
                     MessageBox.Show(Strings.T("Không thể khởi chạy trình gỡ cài đặt.", "Could not launch the uninstaller."), "Uninstaller", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
             }
             finally
             {

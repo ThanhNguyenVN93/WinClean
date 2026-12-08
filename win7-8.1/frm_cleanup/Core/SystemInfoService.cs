@@ -138,7 +138,11 @@ public static class SystemInfoService
     public static List<(string Name, long WorkingSet, string Path)> GetProcessList()
     {
         var list = new List<(string, long, string)>();
-        foreach (var p in Process.GetProcesses())
+        Process[] processes;
+        try { processes = Process.GetProcesses(); }
+        catch { return list; }
+
+        foreach (var p in processes)
         {
             try
             {

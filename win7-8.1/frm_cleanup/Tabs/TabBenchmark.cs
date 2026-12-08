@@ -101,21 +101,38 @@ internal static class TabBenchmark
 
         static string FormatMb(long mb) => mb >= 1024 ? $"{mb / 1024.0:F2} GB" : $"{mb} MB";
 
-        void RefreshRam()
-        {
-            if (root.IsDisposed) return;
-            var snap = MemoryOptimizerService.GetMemorySnapshot();
-            progressRam.Value = (int)Math.Min(100, snap.UsedPercent);
-            lblRamTitle.Text = Strings.T(
-                $"RAM đang dùng: {snap.UsedPercent}%  ({FormatMb((long)snap.UsedMb)} / {FormatMb((long)snap.TotalMb)})",
-                $"RAM in use: {snap.UsedPercent}%  ({FormatMb((long)snap.UsedMb)} / {FormatMb((long)snap.TotalMb)})");
+        bool refreshingRam = false;
 
-            gridRam.Rows.Clear();
-            foreach (var p in MemoryOptimizerService.GetTopProcessesByMemory(10))
+        async void RefreshRam()
+        {
+            if (root.IsDisposed || refreshingRam) return;
+            refreshingRam = true;
+            try
             {
-                string note = p.IsProtected ? Strings.T("■ Tiến trình hệ thống", "■ System process") : "";
-                int idx = gridRam.Rows.Add(p.ProcessName, FormatMb(p.WorkingSetMb), note);
-                gridRam.Rows[idx].Tag = p;
+                var snap = MemoryOptimizerService.GetMemorySnapshot();
+                progressRam.Value = (int)Math.Min(100, snap.UsedPercent);
+                lblRamTitle.Text = Strings.T(
+                    $"RAM đang dùng: {snap.UsedPercent}%  ({FormatMb((long)snap.UsedMb)} / {FormatMb((long)snap.TotalMb)})",
+                    $"RAM in use: {snap.UsedPercent}%  ({FormatMb((long)snap.UsedMb)} / {FormatMb((long)snap.TotalMb)})");
+
+                var top = await System.Threading.Tasks.Task.Run(() => MemoryOptimizerService.GetTopProcessesByMemory(10));
+                if (root.IsDisposed) return;
+
+                gridRam.Rows.Clear();
+                foreach (var p in top)
+                {
+                    string note = p.IsProtected ? Strings.T("■ Tiến trình hệ thống", "■ System process") : "";
+                    int idx = gridRam.Rows.Add(p.ProcessName, FormatMb(p.WorkingSetMb), note);
+                    gridRam.Rows[idx].Tag = p;
+                }
+            }
+            catch
+            {
+                // Tránh timer/UI crash nếu truy vấn bộ nhớ tạm thời lỗi (vd: OutOfMemoryException)
+            }
+            finally
+            {
+                refreshingRam = false;
             }
         }
 
@@ -252,7 +269,14 @@ internal static class TabBenchmark
         };
 
         var timer = new System.Windows.Forms.Timer { Interval = 3000 };
-        timer.Tick += (_, _) => RefreshRam();
+        timer.Tick += (_, _) =>
+        {
+            if (root.Visible) RefreshRam();
+        };
+        root.VisibleChanged += (_, _) =>
+        {
+            if (root.Visible) RefreshRam();
+        };
         timer.Start();
         root.Disposed += (_, _) => { timer.Stop(); timer.Dispose(); };
 

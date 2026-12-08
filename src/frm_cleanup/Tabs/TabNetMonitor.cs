@@ -114,36 +114,41 @@ internal static class TabNetMonitor
         void RefreshNow()
         {
             if (root.IsDisposed) return;
-            var samples = NetworkMonitorService.Sample();
-
-            long totalDown = samples.Where(s => s.IsUp).Sum(s => s.DownloadBytesPerSec);
-            long totalUp = samples.Where(s => s.IsUp).Sum(s => s.UploadBytesPerSec);
-            lblDown.Text = NetworkMonitorService.FormatSpeed(totalDown);
-            lblUp.Text = NetworkMonitorService.FormatSpeed(totalUp);
-
-            string selectedName = grid.SelectedRows.Count > 0 && grid.SelectedRows[0].Tag is NetworkAdapterSample sel ? sel.Name : "";
-            grid.Rows.Clear();
-            foreach (var s in samples)
+            try
             {
-                string status = s.IsUp ? Strings.T("Đang hoạt động", "Active") : Strings.T("Không hoạt động", "Inactive");
-                string linkSpeed = s.SpeedBps > 0 ? NetworkMonitorService.FormatSpeed(s.SpeedBps / 8) : "-";
-                int idx = grid.Rows.Add(
-                    s.Name,
-                    status,
-                    linkSpeed,
-                    s.IsUp ? NetworkMonitorService.FormatSpeed(s.DownloadBytesPerSec) : "-",
-                    s.IsUp ? NetworkMonitorService.FormatSpeed(s.UploadBytesPerSec) : "-",
-                    $"↓{UiHelpers.FormatBytes(s.TotalBytesReceived)} / ↑{UiHelpers.FormatBytes(s.TotalBytesSent)}");
-                grid.Rows[idx].Tag = s;
-                grid.Rows[idx].Cells[1].Style.ForeColor = s.IsUp ? Theme.Success : Theme.MutedText;
-                if (s.Name == selectedName) grid.Rows[idx].Selected = true;
+                var samples = NetworkMonitorService.Sample();
+
+                long totalDown = samples.Where(s => s.IsUp).Sum(s => s.DownloadBytesPerSec);
+                long totalUp = samples.Where(s => s.IsUp).Sum(s => s.UploadBytesPerSec);
+                lblDown.Text = NetworkMonitorService.FormatSpeed(totalDown);
+                lblUp.Text = NetworkMonitorService.FormatSpeed(totalUp);
+
+                string selectedName = grid.SelectedRows.Count > 0 && grid.SelectedRows[0].Tag is NetworkAdapterSample sel ? sel.Name : "";
+                grid.Rows.Clear();
+                foreach (var s in samples)
+                {
+                    string status = s.IsUp ? Strings.T("Đang hoạt động", "Active") : Strings.T("Không hoạt động", "Inactive");
+                    string linkSpeed = s.SpeedBps > 0 ? NetworkMonitorService.FormatSpeed(s.SpeedBps / 8) : "-";
+                    int idx = grid.Rows.Add(
+                        s.Name,
+                        status,
+                        linkSpeed,
+                        s.IsUp ? NetworkMonitorService.FormatSpeed(s.DownloadBytesPerSec) : "-",
+                        s.IsUp ? NetworkMonitorService.FormatSpeed(s.UploadBytesPerSec) : "-",
+                        $"↓{UiHelpers.FormatBytes(s.TotalBytesReceived)} / ↑{UiHelpers.FormatBytes(s.TotalBytesSent)}");
+                    grid.Rows[idx].Tag = s;
+                    grid.Rows[idx].Cells[1].Style.ForeColor = s.IsUp ? Theme.Success : Theme.MutedText;
+                    if (s.Name == selectedName) grid.Rows[idx].Selected = true;
+                }
             }
+            catch { }
         }
 
         RefreshNow();
 
         var timer = new System.Windows.Forms.Timer { Interval = 1000 };
-        timer.Tick += (_, _) => RefreshNow();
+        timer.Tick += (_, _) => { if (root.Visible) RefreshNow(); };
+        root.VisibleChanged += (_, _) => { if (root.Visible) RefreshNow(); };
         timer.Start();
         root.Disposed += (_, _) =>
         {

@@ -12,6 +12,8 @@ namespace frm_cleanup.Tabs;
 
 internal static class TabFileSplitter
 {
+    public static Action<string>? RequestTarget;
+
     public static Panel Build()
     {
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
@@ -87,6 +89,21 @@ internal static class TabFileSplitter
         var btnMerge = Button(Strings.T("🧩 Ghép lại", "🧩 Merge"), ButtonKind.Primary, enabled: false);
         var mergeBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 12) };
         mergeBar.Controls.Add(btnMerge);
+
+        RequestTarget = path =>
+        {
+            if (root.IsDisposed || string.IsNullOrWhiteSpace(path) || !System.IO.File.Exists(path)) return;
+            if (path.EndsWith(FileSplitterService.ManifestExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                txtManifest.Text = path;
+                btnMerge.Enabled = true;
+            }
+            else
+            {
+                txtSplitFile.Text = path;
+                btnSplit.Enabled = true;
+            }
+        };
 
         var txtLog = new Guna2TextBox
         {

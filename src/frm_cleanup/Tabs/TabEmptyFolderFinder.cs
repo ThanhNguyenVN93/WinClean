@@ -13,6 +13,8 @@ namespace frm_cleanup.Tabs;
 
 internal static class TabEmptyFolderFinder
 {
+    public static Action<string>? RequestScan;
+
     public static Panel Build()
     {
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
@@ -167,6 +169,16 @@ internal static class TabEmptyFolderFinder
         };
 
         btnStop.Click += (_, _) => cts?.Cancel();
+
+        RequestScan = path =>
+        {
+            if (root.IsDisposed || string.IsNullOrWhiteSpace(path)) return;
+            if (System.IO.Directory.Exists(path))
+            {
+                txtPath.Text = path;
+                btnScan.PerformClick();
+            }
+        };
 
         btnDeleteSelected.Click += async (_, _) =>
         {

@@ -133,9 +133,10 @@ public static class AppDataService
                 var settings = LoadSettings();
                 if (!settings.CreateLogsOnChange) return;
 
-                string featureDir = Path.Combine(LogsDir, SanitizeLogFolderName(module));
+                string safeModule = SanitizeLogFolderName(module);
+                string featureDir = Path.Combine(LogsDir, safeModule);
                 Directory.CreateDirectory(featureDir);
-                string fileName = $"{DateTime.Now:yyyy-MM-dd}.log";
+                string fileName = $"{safeModule}_{DateTime.Now:yyyy-MM-dd}.log";
                 string path = Path.Combine(featureDir, fileName);
                 string levelTag = level switch { LogLevel.Warning => "WARN", LogLevel.Error => "ERROR", _ => "INFO" };
                 string line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] [{levelTag}] [{module}] {action}: {details}{Environment.NewLine}";

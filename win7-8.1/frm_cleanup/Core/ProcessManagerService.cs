@@ -28,7 +28,9 @@ public static class ProcessManagerService
     /// Chạy đồng bộ (Thread.Sleep) vì phải quét MainModule.FileName của từng tiến trình, có thể chậm — gọi qua Task.Run để không treo UI.</summary>
     public static List<ProcessRowInfo> GetProcessesWithCpu()
     {
-        var processes = Process.GetProcesses();
+        Process[] processes;
+        try { processes = Process.GetProcesses(); }
+        catch { return new List<ProcessRowInfo>(); }
         var start = new Dictionary<int, TimeSpan>();
         foreach (var p in processes)
         {

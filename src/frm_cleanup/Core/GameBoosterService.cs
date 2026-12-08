@@ -108,7 +108,11 @@ public static class GameBoosterService
         }
         catch { }
 
-        foreach (var proc in Process.GetProcesses())
+        Process[] processes;
+        try { processes = Process.GetProcesses(); }
+        catch { processes = Array.Empty<Process>(); }
+
+        foreach (var proc in processes)
         {
             try
             {

@@ -4,6 +4,7 @@ using Guna.UI2.WinForms;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 using static frm_cleanup.UI.UiHelpers;
 
@@ -18,6 +19,7 @@ internal static class TabContextMenu
 
         var btnScan = Button(Strings.T("🔍 Quét", "🔍 Scan"), ButtonKind.Primary);
         var btnDelete = Button(Strings.T("🗑 Xóa mục đã chọn", "🗑 Delete Selected"), ButtonKind.Danger);
+        var btnGroupSubmenu = Button(Strings.T("📁 Gộp menu con", "📁 Group Submenu"));
         var btnOpenBackups = Button(Strings.T("📂 Mở thư mục sao lưu", "📂 Open Backups Folder"));
 
         var toolbar = new FlowLayoutPanel
@@ -27,7 +29,31 @@ internal static class TabContextMenu
             AutoSize = false,
             Padding = new Padding(0, 0, 0, 8)
         };
-        toolbar.Controls.AddRange(new Control[] { btnScan, btnDelete, btnOpenBackups });
+        var btnSaveMenu = Button(Strings.T("💾 Lưu menu chuột phải", "💾 Save Context Menu"), ButtonKind.Primary);
+        btnSaveMenu.Width = 175;
+        toolbar.Controls.AddRange(new Control[] { btnScan, btnDelete, btnGroupSubmenu, btnOpenBackups, btnSaveMenu });
+
+        var txtSearch = new Guna2TextBox
+        {
+            PlaceholderText = Strings.T("🔍 Tìm kiếm theo tên, phạm vi, đích...", "🔍 Search by name, scope, target..."),
+            Width = 320,
+            Height = 32,
+            BorderRadius = 7,
+            FillColor = Theme.CardBg,
+            ForeColor = Theme.TitleText,
+            BorderColor = Theme.CardBorder,
+            FocusedState = { BorderColor = Theme.Primary },
+            Font = Theme.FontBase,
+            Margin = new Padding(0, 2, 12, 4)
+        };
+        var filterBar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            Height = 40,
+            AutoSize = false,
+            Padding = new Padding(0, 0, 0, 4)
+        };
+        filterBar.Controls.Add(txtSearch);
 
         var lblStatus = SectionLabel(Strings.T(
             "Dọn các mục rác trong menu chuột phải (Context Menu) do phần mềm cũ để lại. Mục đã xóa sẽ được sao lưu, có thể khôi phục ở tab Restore Center.",
@@ -57,20 +83,17 @@ internal static class TabContextMenu
             Strings.T("Thêm \"Mở WinClean\" vào menu chuột phải của mọi file/thư mục/ổ đĩa", "Add \"Open WinClean\" to the right-click menu of every file/folder/drive"),
             ContextMenuCleanerService.IsOpenAppMenuRegistered());
         var chkAddOpenAppMenuRow = CheckBoxRow(chkAddOpenAppMenu);
-        bool revertingOpenAppMenu = false;
-        chkAddOpenAppMenu.CheckedChanged += (_, _) =>
+        btnSaveMenu.Click += (_, _) =>
         {
-            if (revertingOpenAppMenu) return;
-            bool ok = ContextMenuCleanerService.SetOpenAppMenuRegistered(chkAddOpenAppMenu.Checked);
-            if (!ok)
-            {
-                revertingOpenAppMenu = true;
-                chkAddOpenAppMenu.Checked = !chkAddOpenAppMenu.Checked;
-                revertingOpenAppMenu = false;
-                MessageBox.Show(
-                    Strings.T("Không thể cập nhật menu chuột phải.", "Could not update the right-click menu."),
-                    "Context Menu Cleaner", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
+            bool ok1 = ContextMenuCleanerService.SetScanMenuRegistered(chkAddScanMenu.Checked);
+            bool ok2 = ContextMenuCleanerService.SetOpenAppMenuRegistered(chkAddOpenAppMenu.Checked);
+            MessageBox.Show(
+                ok1 && ok2
+                    ? Strings.T("Đã lưu và cập nhật menu chuột phải thành công.", "Context menu saved and updated successfully.")
+                    : Strings.T("Không thể cập nhật một số mục menu chuột phải.", "Could not update some context menu items."),
+                "Context Menu Cleaner",
+                MessageBoxButtons.OK,
+                ok1 && ok2 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         };
 
         var grid = new DataGridView
@@ -109,12 +132,21 @@ internal static class TabContextMenu
         void PopulateGrid()
         {
             grid.Rows.Clear();
-            foreach (var e in entries)
+            string q = txtSearch.Text.Trim();
+            var filtered = string.IsNullOrEmpty(q)
+                ? entries
+                : entries.Where(e =>
+                    e.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    e.Scope.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    e.Target.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    e.RegPath.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            foreach (var e in filtered)
             {
                 string type = e.IsHandler ? Strings.T("Trình xử lý (shellex)", "Handler (shellex)") : Strings.T("Lệnh menu", "Menu command");
                 int idx = grid.Rows.Add(false, e.Name, e.Scope, type, e.Source, e.Target);
                 var row = grid.Rows[idx];
-                row.Tag = e;
+                row.Tag = new List<ContextMenuEntry> { e };
                 if (e.IsSystem)
                 {
                     row.Cells[0].ReadOnly = true;
@@ -124,8 +156,12 @@ internal static class TabContextMenu
                         cell.Style.ForeColor = Theme.StatusBarText;
                 }
             }
-            lblStatus.Text = Strings.T($"Tìm thấy {entries.Count} mục trong menu chuột phải.", $"Found {entries.Count} context menu entries.");
+            lblStatus.Text = string.IsNullOrEmpty(q)
+                ? Strings.T($"Tìm thấy {entries.Count} mục trong menu chuột phải.", $"Found {entries.Count} context menu entries.")
+                : Strings.T($"Hiển thị {grid.Rows.Count} / {entries.Count} mục.", $"Showing {grid.Rows.Count} / {entries.Count} entries.");
         }
+
+        txtSearch.TextChanged += (_, _) => PopulateGrid();
 
         void ScanNow()
         {
@@ -151,8 +187,13 @@ internal static class TabContextMenu
             var toDelete = new List<ContextMenuEntry>();
             foreach (DataGridViewRow row in grid.Rows)
             {
-                if (row.Cells[0].Value is true && row.Tag is ContextMenuEntry e)
-                    toDelete.Add(e);
+                if (row.Cells[0].Value is true && row.Tag is List<ContextMenuEntry> list)
+                {
+                    foreach (var entry in list)
+                    {
+                        if (!entry.IsSystem) toDelete.Add(entry);
+                    }
+                }
             }
             if (toDelete.Count == 0) return;
 
@@ -187,8 +228,53 @@ internal static class TabContextMenu
             ScanNow();
         };
 
+        btnGroupSubmenu.Click += (_, _) =>
+        {
+            var toGroup = new List<ContextMenuEntry>();
+            foreach (DataGridViewRow row in grid.Rows)
+            {
+                if (row.Cells[0].Value is true && row.Tag is List<ContextMenuEntry> list)
+                {
+                    foreach (var entry in list)
+                    {
+                        if (!entry.IsSystem && !entry.IsHandler)
+                            toGroup.Add(entry);
+                    }
+                }
+            }
+
+            if (toGroup.Count < 2)
+            {
+                MessageBox.Show(
+                    Strings.T(
+                        "Vui lòng tick chọn ít nhất 2 mục loại 'Lệnh menu' (Menu command) để gộp thành menu con.",
+                        "Please select at least 2 'Menu command' entries to group into a submenu."),
+                    "Context Menu Cleaner",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                return;
+            }
+
+            string? groupName = Microsoft.VisualBasic.Interaction.InputBox(
+                Strings.T("Nhập tên menu con (ví dụ: VLC media player):", "Enter submenu name (e.g. VLC media player):"),
+                Strings.T("Gộp thành menu con", "Group into Submenu"),
+                toGroup[0].Name);
+
+            if (string.IsNullOrWhiteSpace(groupName)) return;
+
+            var (grouped, failed) = ContextMenuCleanerService.GroupIntoSubmenu(toGroup, groupName);
+            MessageBox.Show(
+                Strings.T($"Đã gộp {grouped} mục vào menu con \"{groupName}\". Thất bại: {failed}.", $"Grouped {grouped} entries into \"{groupName}\". Failed: {failed}."),
+                "Context Menu Cleaner",
+                MessageBoxButtons.OK,
+                failed > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+
+            ScanNow();
+        };
+
         root.Controls.Add(card);
         root.Controls.Add(lblStatus);
+        root.Controls.Add(filterBar);
         root.Controls.Add(chkAddOpenAppMenuRow);
         root.Controls.Add(chkAddScanMenuRow);
         root.Controls.Add(toolbar);

@@ -107,18 +107,23 @@ internal static class TabMemory
         void RefreshMemory()
         {
             if (root.IsDisposed) return;
-            var snap = MemoryOptimizerService.GetMemorySnapshot();
-            lblTotal.Text = $"{snap.TotalMb:N0} MB";
-            lblUsed.Text = $"{snap.UsedMb:N0} MB ({snap.UsedPercent}%)";
-            lblFree.Text = $"{snap.AvailableMb:N0} MB";
-            progress.Value = (int)Math.Min(100, snap.UsedPercent);
-            lblBarTitle.Text = Strings.T($"Mức sử dụng RAM hiện tại: {snap.UsedPercent}%", $"Current Memory Load: {snap.UsedPercent}%");
+            try
+            {
+                var snap = MemoryOptimizerService.GetMemorySnapshot();
+                lblTotal.Text = $"{snap.TotalMb:N0} MB";
+                lblUsed.Text = $"{snap.UsedMb:N0} MB ({snap.UsedPercent}%)";
+                lblFree.Text = $"{snap.AvailableMb:N0} MB";
+                progress.Value = (int)Math.Min(100, snap.UsedPercent);
+                lblBarTitle.Text = Strings.T($"Mức sử dụng RAM hiện tại: {snap.UsedPercent}%", $"Current Memory Load: {snap.UsedPercent}%");
+            }
+            catch { }
         }
 
         RefreshMemory();
 
         var timer = new System.Windows.Forms.Timer { Interval = 2000 };
-        timer.Tick += (_, _) => RefreshMemory();
+        timer.Tick += (_, _) => { if (root.Visible) RefreshMemory(); };
+        root.VisibleChanged += (_, _) => { if (root.Visible) RefreshMemory(); };
         timer.Start();
         root.Disposed += (_, _) =>
         {

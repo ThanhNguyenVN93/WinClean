@@ -94,13 +94,54 @@ internal static class Program
         }
 
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-        Application.ThreadException += (_, e) =>
-            MessageBox.Show(e.Exception.ToString(), "Unhandled UI Exception", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
-            MessageBox.Show(e.ExceptionObject?.ToString() ?? "Unknown error", "Unhandled Domain Exception", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        Application.ThreadException += (_, e) => ShowUnhandledException("Unhandled UI Exception", e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => ShowUnhandledException("Unhandled Domain Exception", e.ExceptionObject);
 
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.Run(new MainForm());
+    }
+
+    private static int _showingExceptionDialog;
+
+    private static void ShowUnhandledException(string title, object? exceptionObject)
+    {
+        if (System.Threading.Interlocked.CompareExchange(ref _showingExceptionDialog, 1, 0) != 0)
+            return;
+
+        try
+        {
+            string message;
+            try
+            {
+                message = exceptionObject?.ToString() ?? "Unknown error";
+            }
+            catch
+            {
+                try
+                {
+                    message = exceptionObject is Exception ex
+                        ? $"{ex.GetType().Name}: {ex.Message}"
+                        : "Unknown error";
+                }
+                catch
+                {
+                    message = "An unexpected error occurred (insufficient memory to format details).";
+                }
+            }
+
+            try
+            {
+                MessageBox.Show(message, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            catch
+            {
+                // Không để hàm bắt lỗi ném tiếp ngoại lệ (tránh lỗi 1026 khi thiếu bộ nhớ).
+            }
+        }
+        finally
+        {
+            System.Threading.Interlocked.Exchange(ref _showingExceptionDialog, 0);
+        }
     }
 }

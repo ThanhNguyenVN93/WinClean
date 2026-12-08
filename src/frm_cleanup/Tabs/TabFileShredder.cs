@@ -14,6 +14,8 @@ namespace frm_cleanup.Tabs;
 
 internal static class TabFileShredder
 {
+    public static Action<string>? RequestAddTarget;
+
     public static Panel Build()
     {
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
@@ -146,6 +148,17 @@ internal static class TabFileShredder
         {
             btnStart.Enabled = items.Count > 0 && chkConfirmUnderstand.Checked;
         }
+
+        RequestAddTarget = path =>
+        {
+            if (root.IsDisposed || string.IsNullOrWhiteSpace(path)) return;
+            if (File.Exists(path) || Directory.Exists(path))
+            {
+                if (!items.Contains(path)) items.Add(path);
+                RefreshGrid();
+                UpdateStartEnabled();
+            }
+        };
 
         chkConfirmUnderstand.CheckedChanged += (_, _) => UpdateStartEnabled();
 

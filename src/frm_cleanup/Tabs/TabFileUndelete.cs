@@ -15,6 +15,8 @@ namespace frm_cleanup.Tabs;
 
 internal static class TabFileUndelete
 {
+    public static Action<string>? RequestSelectDrive;
+
     private static void StyleGridHeaders(DataGridView grid)
     {
         grid.EnableHeadersVisualStyles = false;
@@ -63,6 +65,15 @@ internal static class TabFileUndelete
         var lblMediaType = new Label { AutoSize = true, Font = Theme.FontSmall, ForeColor = Theme.MutedText, Margin = new Padding(4, 8, 0, 0), Text = "" };
         var topBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 4) };
         topBar.Controls.AddRange(new Control[] { cmbDrive, lblMediaType });
+
+        RequestSelectDrive = path =>
+        {
+            if (root.IsDisposed || string.IsNullOrWhiteSpace(path)) return;
+            string? driveRoot = Path.GetPathRoot(path);
+            if (string.IsNullOrWhiteSpace(driveRoot)) return;
+            int idx = cmbDrive.FindStringExact(driveRoot);
+            if (idx >= 0) cmbDrive.SelectedIndex = idx;
+        };
 
         var btnStartCarve = Button(Strings.T("▶️ Bắt đầu dò sâu", "▶️ Start Deep Scan"), ButtonKind.Primary, enabled: false);
 

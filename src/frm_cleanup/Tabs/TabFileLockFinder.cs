@@ -12,6 +12,8 @@ namespace frm_cleanup.Tabs;
 
 internal static class TabFileLockFinder
 {
+    public static Action<string>? RequestCheckTarget;
+
     public static Panel Build()
     {
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
@@ -44,6 +46,16 @@ internal static class TabFileLockFinder
 
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 8) };
         toolbar.Controls.AddRange(new Control[] { btnFind, btnCloseSelected });
+
+        RequestCheckTarget = path =>
+        {
+            if (root.IsDisposed || string.IsNullOrWhiteSpace(path)) return;
+            if (System.IO.File.Exists(path) || System.IO.Directory.Exists(path))
+            {
+                txtPath.Text = path;
+                btnFind.PerformClick();
+            }
+        };
 
         var lblStatus = new Label
         {

@@ -12,6 +12,8 @@ namespace frm_cleanup.Tabs;
 
 internal static class TabCheckDisk
 {
+    public static Action<string>? RequestSelectDrive;
+
     public static Panel Build()
     {
         var root = new Panel { AutoScroll = true, BackColor = Theme.MainBg, Padding = new Padding(4) };
@@ -135,6 +137,19 @@ internal static class TabCheckDisk
             }
         }
         PopulateGrid();
+
+        RequestSelectDrive = path =>
+        {
+            if (root.IsDisposed || string.IsNullOrWhiteSpace(path)) return;
+            string? driveRoot = System.IO.Path.GetPathRoot(path);
+            if (string.IsNullOrWhiteSpace(driveRoot)) return;
+            foreach (DataGridViewRow row in grid.Rows)
+            {
+                bool match = string.Equals(row.Cells[1].Value?.ToString(), driveRoot, StringComparison.OrdinalIgnoreCase);
+                row.Cells[0].Value = match;
+                if (match) row.Selected = true;
+            }
+        };
 
         void AppendLog(string line)
         {

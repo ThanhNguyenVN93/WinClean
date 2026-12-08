@@ -12,6 +12,8 @@ namespace frm_cleanup.Tabs;
 
 internal static class TabLargeFiles
 {
+    public static Action<string>? RequestScan;
+
     private static readonly (string Label, long Bytes)[] SizeOptions =
     {
         ("100 MB", 100L * 1024 * 1024),
@@ -141,6 +143,16 @@ internal static class TabLargeFiles
                 fbd.SelectedPath = txtFolder.Text;
             if (fbd.ShowDialog(root.FindForm()) == DialogResult.OK)
                 txtFolder.Text = fbd.SelectedPath;
+        };
+
+        RequestScan = path =>
+        {
+            if (root.IsDisposed || string.IsNullOrWhiteSpace(path)) return;
+            if (System.IO.Directory.Exists(path))
+            {
+                txtFolder.Text = path;
+                btnScan.PerformClick();
+            }
         };
 
         btnScan.Click += async (_, _) =>

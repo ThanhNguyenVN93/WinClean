@@ -10,8 +10,11 @@ internal static class Program
     /// <summary>True khi app được Windows tự khởi chạy ẩn (đăng ký bởi StartupManagerService.SetSelfAutoStart).</summary>
     public static bool StartMinimized { get; private set; }
 
-    /// <summary>Thư mục được truyền vào từ menu chuột phải "Quét trùng lặp với WinClean" (--scan-folder "path").</summary>
-    public static string? PendingScanFolder { get; private set; }
+    /// <summary>Hành động được truyền vào từ menu chuột phải (vd: --scan-folder, --shred-file, ...).</summary>
+    public static string? PendingAction { get; private set; }
+
+    /// <summary>Đường dẫn file/thư mục/ổ đĩa được truyền vào từ menu chuột phải.</summary>
+    public static string? PendingTarget { get; private set; }
 
     private const string SingleInstanceMutexName = "Local\\frm_cleanup_WinClean_SingleInstance";
     public static string SingleInstancePipeName { get; } = BuildSingleInstancePipeName();
@@ -54,9 +57,23 @@ internal static class Program
             return;
         }
 
-        int scanFolderIdx = Array.IndexOf(args, "--scan-folder");
-        if (scanFolderIdx >= 0 && scanFolderIdx + 1 < args.Length)
-            PendingScanFolder = args[scanFolderIdx + 1].Trim('"');
+        string[] supportedActions =
+        {
+            "--scan-folder", "--analyze-folder", "--empty-folders", "--large-files",
+            "--shred-file", "--encrypt-file", "--unlock-file", "--split-file",
+            "--compress", "--extract",
+            "--check-disk", "--defrag-drive", "--undelete-drive"
+        };
+        foreach (var act in supportedActions)
+        {
+            int idx = Array.IndexOf(args, act);
+            if (idx >= 0 && idx + 1 < args.Length)
+            {
+                PendingAction = act;
+                PendingTarget = args[idx + 1].Trim('"');
+                break;
+            }
+        }
 
         try
         {
@@ -83,7 +100,9 @@ internal static class Program
         {
             _singleInstanceMutex.Dispose();
             _singleInstanceMutex = null;
-            string msg = !string.IsNullOrWhiteSpace(PendingScanFolder) ? $"SCAN:{PendingScanFolder}" : "SHOW";
+            string msg = !string.IsNullOrWhiteSpace(PendingAction) && !string.IsNullOrWhiteSpace(PendingTarget)
+                ? $"ACTION:{PendingAction}|{PendingTarget}"
+                : "SHOW";
             bool sent = false;
             try
             {
@@ -128,12 +147,53 @@ internal static class Program
         catch { }
 
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-        Application.ThreadException += (_, e) =>
-            MessageBox.Show(e.Exception.ToString(), "Unhandled UI Exception", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
-            MessageBox.Show(e.ExceptionObject?.ToString() ?? "Unknown error", "Unhandled Domain Exception", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        Application.ThreadException += (_, e) => ShowUnhandledException("Unhandled UI Exception", e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => ShowUnhandledException("Unhandled Domain Exception", e.ExceptionObject);
 
         ApplicationConfiguration.Initialize();
         Application.Run(new MainForm());
+    }
+
+    private static int _showingExceptionDialog;
+
+    private static void ShowUnhandledException(string title, object? exceptionObject)
+    {
+        if (System.Threading.Interlocked.CompareExchange(ref _showingExceptionDialog, 1, 0) != 0)
+            return;
+
+        try
+        {
+            string message;
+            try
+            {
+                message = exceptionObject?.ToString() ?? "Unknown error";
+            }
+            catch
+            {
+                try
+                {
+                    message = exceptionObject is Exception ex
+                        ? $"{ex.GetType().Name}: {ex.Message}"
+                        : "Unknown error";
+                }
+                catch
+                {
+                    message = "An unexpected error occurred (insufficient memory to format details).";
+                }
+            }
+
+            try
+            {
+                MessageBox.Show(message, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            catch
+            {
+                // Không để hàm bắt lỗi ném tiếp ngoại lệ (tránh lỗi 1026 khi thiếu bộ nhớ).
+            }
+        }
+        finally
+        {
+            System.Threading.Interlocked.Exchange(ref _showingExceptionDialog, 0);
+        }
     }
 }
