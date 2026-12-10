@@ -106,17 +106,34 @@ jobs:
             "$hashExe64  WinClean.exe"
           ), [System.Text.Encoding]::ASCII)
 
+          $prevTag = git tag --list "v*.0.*" --sort=-v:refname | Select-Object -First 1
+          $notes = @("## What's New in $tag", "")
+          if (-not [string]::IsNullOrWhiteSpace($prevTag)) {
+            $commits = git log "$prevTag..HEAD" --pretty=format:"- %s"
+            if ($commits) {
+              $notes += $commits
+            } else {
+              $notes += "- Maintenance & stability improvements."
+            }
+            $notes += ""
+            $notes += "**Full Changelog**: https://github.com/${{ github.repository }}/compare/$prevTag...$tag"
+          } else {
+            $commits = git log -n 15 --pretty=format:"- %s"
+            $notes += $commits
+          }
+          [System.IO.File]::WriteAllLines((Join-Path $PWD "release_notes.md"), $notes, [System.Text.Encoding]::UTF8)
+
       - name: Create GitHub Release
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: WinClean ${{ steps.version.outputs.tag }}
+          body_path: src/frm_cleanup/release_notes.md
           files: |
             src/frm_cleanup/WinClean-${{ steps.version.outputs.tag }}-win-x64.zip
             src/frm_cleanup/WinClean-${{ steps.version.outputs.tag }}-win-x86.zip
             src/frm_cleanup/publish-x64/WinClean.exe
             src/frm_cleanup/SHA256SUMS.txt
-          generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -457,7 +457,7 @@ public partial class MainForm : Form
         using var dlg = new Form
         {
             Text = Strings.T($"Có bản cập nhật mới — {release.TagName}", $"Update Available — {release.TagName}"),
-            Size = new Size(520, 380),
+            Size = new Size(600, 460),
             StartPosition = FormStartPosition.CenterParent,
             FormBorderStyle = FormBorderStyle.FixedDialog,
             MaximizeBox = false,
@@ -467,32 +467,58 @@ public partial class MainForm : Form
             Font = new Font("Segoe UI", 9.5f)
         };
 
+        var pnlHeader = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 72,
+            BackColor = Theme.CardBg,
+            Padding = new Padding(16, 12, 16, 10)
+        };
+
         var lblHeader = new Label
         {
             Text = Strings.T(
-                $"WinClean {release.TagName} đã sẵn sàng! (Hiện tại: v{Core.UpdateService.CurrentVersion})",
-                $"WinClean {release.TagName} is available! (Current: v{Core.UpdateService.CurrentVersion})"),
-            Font = new Font("Segoe UI", 11f, FontStyle.Bold),
+                $"WinClean {release.TagName} đã sẵn sàng!",
+                $"WinClean {release.TagName} is available!"),
+            Font = new Font("Segoe UI", 12f, FontStyle.Bold),
             ForeColor = Theme.AccentBlue,
             AutoSize = false,
             Dock = DockStyle.Top,
-            Height = 36,
-            Padding = new Padding(14, 10, 14, 0)
+            Height = 26
         };
+
+        string sizeText = release.ZipSizeBytes > 0
+            ? $"{release.ZipSizeBytes / (1024.0 * 1024.0):F1} MB"
+            : Strings.T("Không rõ", "Unknown");
+        string dateText = release.PublishedAt.HasValue
+            ? release.PublishedAt.Value.ToString("yyyy-MM-dd HH:mm")
+            : "-";
+        var lblMeta = new Label
+        {
+            Text = Strings.T(
+                $"Phiên bản: v{Core.UpdateService.CurrentVersion}  →  {release.TagName}   |   Dung lượng: {sizeText}   |   Phát hành: {dateText}   |   SHA-256",
+                $"Version: v{Core.UpdateService.CurrentVersion}  →  {release.TagName}   |   Size: {sizeText}   |   Published: {dateText}   |   SHA-256"),
+            ForeColor = Color.Silver,
+            Font = new Font("Segoe UI", 8.5f),
+            AutoSize = false,
+            Dock = DockStyle.Fill
+        };
+
+        pnlHeader.Controls.Add(lblMeta);
+        pnlHeader.Controls.Add(lblHeader);
 
         var lblSub = new Label
         {
             Text = Strings.T("Có gì mới trong phiên bản này (What's New):", "What's new in this version:"),
-            ForeColor = Color.Silver,
+            ForeColor = Theme.TitleText,
+            Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
             AutoSize = false,
             Dock = DockStyle.Top,
-            Height = 24,
-            Padding = new Padding(14, 2, 14, 0)
+            Height = 30,
+            Padding = new Padding(16, 10, 16, 0)
         };
 
-        var notes = Strings.T(
-            $"• Phiên bản mới {release.TagName} đã sẵn sàng.{Environment.NewLine}• Tải về trực tiếp từ GitHub Releases và kiểm tra toàn vẹn SHA-256 trước khi cập nhật.",
-            $"• New version {release.TagName} is ready.{Environment.NewLine}• Downloads directly from GitHub Releases and verifies SHA-256 integrity before updating.");
+        string notes = FormatReleaseNotes(release);
 
         var txtNotes = new TextBox
         {
@@ -507,15 +533,41 @@ public partial class MainForm : Form
             Dock = DockStyle.Fill
         };
 
-        var pnlNotes = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14, 6, 14, 10) };
+        var pnlNotes = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16, 6, 16, 10) };
         pnlNotes.Controls.Add(txtNotes);
+
+        var pnlBottom = new Panel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 50,
+            Padding = new Padding(16, 8, 16, 10)
+        };
+
+        var lnkGitHub = new LinkLabel
+        {
+            Text = Strings.T("Xem trên GitHub", "View on GitHub"),
+            AutoSize = true,
+            LinkColor = Theme.AccentBlue,
+            ActiveLinkColor = Color.White,
+            Location = new Point(16, 14),
+            Visible = !string.IsNullOrWhiteSpace(release.HtmlUrl)
+        };
+        lnkGitHub.LinkClicked += (_, _) =>
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(release.HtmlUrl) { UseShellExecute = true });
+            }
+            catch { }
+        };
 
         var pnlButtons = new FlowLayoutPanel
         {
-            Dock = DockStyle.Bottom,
-            Height = 48,
+            Dock = DockStyle.Right,
+            Width = 250,
             FlowDirection = FlowDirection.RightToLeft,
-            Padding = new Padding(14, 6, 14, 10)
+            Margin = new Padding(0),
+            Padding = new Padding(0)
         };
 
         var btnLater = new Button
@@ -523,7 +575,7 @@ public partial class MainForm : Form
             Text = Strings.T("Để sau", "Later"),
             DialogResult = DialogResult.Cancel,
             Width = 96,
-            Height = 30,
+            Height = 32,
             FlatStyle = FlatStyle.Flat,
             BackColor = Theme.CardBg,
             ForeColor = Theme.TitleText
@@ -532,8 +584,8 @@ public partial class MainForm : Form
         {
             Text = Strings.T("Cập nhật ngay", "Update Now"),
             DialogResult = DialogResult.OK,
-            Width = 128,
-            Height = 30,
+            Width = 132,
+            Height = 32,
             FlatStyle = FlatStyle.Flat,
             BackColor = Theme.AccentBlue,
             ForeColor = Color.White
@@ -541,15 +593,50 @@ public partial class MainForm : Form
 
         pnlButtons.Controls.Add(btnLater);
         pnlButtons.Controls.Add(btnUpdate);
+        pnlBottom.Controls.Add(lnkGitHub);
+        pnlBottom.Controls.Add(pnlButtons);
 
         dlg.Controls.Add(pnlNotes);
         dlg.Controls.Add(lblSub);
-        dlg.Controls.Add(lblHeader);
-        dlg.Controls.Add(pnlButtons);
+        dlg.Controls.Add(pnlHeader);
+        dlg.Controls.Add(pnlBottom);
         dlg.AcceptButton = btnUpdate;
         dlg.CancelButton = btnLater;
 
         return dlg.ShowDialog(this) == DialogResult.OK;
+    }
+
+    private static string FormatReleaseNotes(Core.ReleaseInfo release)
+    {
+        if (string.IsNullOrWhiteSpace(release.ReleaseNotes))
+        {
+            return Strings.T(
+                $"• Phiên bản mới {release.TagName} đã sẵn sàng.{Environment.NewLine}• Tải về trực tiếp từ GitHub Releases và kiểm tra toàn vẹn SHA-256 trước khi cập nhật.",
+                $"• New version {release.TagName} is ready.{Environment.NewLine}• Downloads directly from GitHub Releases and verifies SHA-256 integrity before updating.");
+        }
+
+        var formatted = new System.Collections.Generic.List<string>();
+        foreach (var raw in release.ReleaseNotes.Replace("\r\n", "\n").Split('\n'))
+        {
+            string line = raw.Trim();
+            if (string.IsNullOrEmpty(line))
+            {
+                if (formatted.Count > 0 && formatted[^1] != "")
+                    formatted.Add("");
+                continue;
+            }
+            if (line.StartsWith("## "))
+                line = line[3..].Trim();
+            else if (line.StartsWith("### "))
+                line = line[4..].Trim();
+            else if (line.StartsWith("- ") || line.StartsWith("* "))
+                line = "• " + line[2..].Trim();
+
+            line = line.Replace("**", "");
+            formatted.Add(line);
+        }
+
+        return string.Join(Environment.NewLine, formatted).Trim();
     }
 
     private void RestoreFromTray()

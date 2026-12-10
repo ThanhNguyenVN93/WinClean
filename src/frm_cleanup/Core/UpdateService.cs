@@ -14,7 +14,15 @@ using System.Threading.Tasks;
 
 namespace frm_cleanup.Core;
 
-public sealed record ReleaseInfo(Version Version, string TagName, string ZipUrl, string Sha256Url);
+public sealed record ReleaseInfo(
+    Version Version,
+    string TagName,
+    string ZipUrl,
+    string Sha256Url,
+    string ReleaseNotes = "",
+    DateTime? PublishedAt = null,
+    long ZipSizeBytes = 0,
+    string HtmlUrl = "");
 
 public static class UpdateService
 {
@@ -78,6 +86,7 @@ public static class UpdateService
         string expectedZipName = $"WinClean-v{version.Major}.{version.Minor}.{Math.Max(0, version.Build)}-{ridArch}.zip";
         string? zipUrl = null;
         string? shaUrl = null;
+        long zipSize = 0;
 
         foreach (var asset in assetsProp.EnumerateArray())
         {
@@ -88,13 +97,29 @@ public static class UpdateService
                 continue;
 
             if (name.Equals(expectedZipName, StringComparison.OrdinalIgnoreCase))
+            {
                 zipUrl = assetUri.AbsoluteUri;
+                if (asset.TryGetProperty("size", out var sz) && sz.TryGetInt64(out long s))
+                    zipSize = s;
+            }
             else if (name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase))
+            {
                 shaUrl = assetUri.AbsoluteUri;
+            }
         }
 
         if (zipUrl == null || shaUrl == null) return null;
-        return new ReleaseInfo(version, tag, zipUrl, shaUrl);
+
+        string body = root.TryGetProperty("body", out var bodyProp) ? bodyProp.GetString() ?? "" : "";
+        string htmlUrl = root.TryGetProperty("html_url", out var htmlProp) ? htmlProp.GetString() ?? "" : "";
+        DateTime? publishedAt = null;
+        if (root.TryGetProperty("published_at", out var pubProp) &&
+            DateTime.TryParse(pubProp.GetString(), null, System.Globalization.DateTimeStyles.RoundtripKind, out var dt))
+        {
+            publishedAt = dt.ToLocalTime();
+        }
+
+        return new ReleaseInfo(version, tag, zipUrl, shaUrl, body, publishedAt, zipSize, htmlUrl);
     }
 
     public static string? ParseSha256(string sumsContent, string fileName)
@@ -186,8 +211,53 @@ public static class UpdateService
 
         string json = await resp.Content.ReadAsStringAsync(ct);
         var release = ParseRelease(json);
-        if (release == null) return null;
-        return IsNewer(release.Version, CurrentVersion) ? release : null;
+        if (release == null || !IsNewer(release.Version, CurrentVersion)) return null;
+
+        // If release body has no bullet list (e.g. only "**Full Changelog**: ..."), fetch commit messages between CurrentVersion and TagName.
+        if (!release.ReleaseNotes.Contains("\n-") && !release.ReleaseNotes.Contains("\n*") && !release.ReleaseNotes.TrimStart().StartsWith("-"))
+        {
+            string? compareNotes = await TryFetchCompareNotesAsync(http, release.TagName, ct);
+            if (!string.IsNullOrWhiteSpace(compareNotes))
+                release = release with { ReleaseNotes = compareNotes };
+        }
+
+        return release;
+    }
+
+    private static async Task<string?> TryFetchCompareNotesAsync(HttpClient http, string targetTag, CancellationToken ct)
+    {
+        try
+        {
+            string baseTag = $"v{CurrentVersion.Major}.{CurrentVersion.Minor}.{CurrentVersion.Build}";
+            string compareUrl = $"https://api.github.com/repos/{RepoOwner}/{RepoName}/compare/{baseTag}...{Uri.EscapeDataString(targetTag)}";
+            using var resp = await SendTrustedGetAsync(http, compareUrl, allowGitHubApi: true, ct);
+            if (!resp.IsSuccessStatusCode) return null;
+
+            string json = await resp.Content.ReadAsStringAsync(ct);
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("commits", out var commitsProp) || commitsProp.ValueKind != JsonValueKind.Array)
+                return null;
+
+            var lines = new System.Collections.Generic.List<string>();
+            foreach (var c in commitsProp.EnumerateArray())
+            {
+                if (c.TryGetProperty("commit", out var commitObj) &&
+                    commitObj.TryGetProperty("message", out var msgProp))
+                {
+                    string firstLine = (msgProp.GetString() ?? "").Split('\n')[0].Trim();
+                    if (!string.IsNullOrWhiteSpace(firstLine))
+                        lines.Add($"- {firstLine}");
+                }
+            }
+
+            if (lines.Count == 0) return null;
+            lines.Reverse(); // newest first
+            return string.Join(Environment.NewLine, lines);
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     public static async Task<string> DownloadAndStageUpdateAsync(ReleaseInfo release, CancellationToken ct = default)
