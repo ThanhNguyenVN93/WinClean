@@ -185,17 +185,50 @@ public static class StartupManagerService
 
     private const string SelfRunValueName = "WinClean";
     private const string SelfTaskName = "WinCleanAutoStart";
+    private const string SelfShortcutFileName = "WinClean.lnk";
+
+    private static string SelfStartupShortcutPath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), SelfShortcutFileName);
 
     /// <summary>
-    /// Đăng ký/gỡ chính ứng dụng này để tự khởi động khi Windows khởi động, tùy chọn kèm --minimized
-    /// (ẩn hoàn toàn, không hiện bảng) hoặc không (hiện bảng to như mở tay).
-    /// Dùng Task Scheduler (trigger "At log on", "Run with highest privileges") thay vì Registry Run key,
-    /// vì app yêu cầu quyền Admin (requireAdministrator trong manifest) — Run key sẽ bị UAC chặn khi tự khởi động,
-    /// còn Task Scheduler được phép elevate ẩn vì người dùng đã đồng ý 1 lần lúc tạo task (giống Dropbox/Logitech...).
+    /// Đăng ký/gỡ chính ứng dụng này để tự khởi động khi Windows khởi động theo cơ chế fallback 3 lớp:
+    /// Lớp 1: Task Scheduler ("WinCleanAutoStart", chạy elevated không bị UAC chặn).
+    /// Lớp 2: Registry HKCU\...\Run\WinClean.
+    /// Lớp 3: Shortcut WinClean.lnk trong thư mục Startup của người dùng.
+    /// Luôn dọn sạch các lớp còn lại để tránh app bị khởi chạy trùng nhiều lần.
     /// </summary>
     public static bool SetSelfAutoStart(bool enable, bool startMinimized = true)
     {
-        // Dọn registry Run key cũ nếu còn sót từ bản trước, tránh chạy app 2 lần.
+        CleanupAllSelfAutoStartEntries();
+
+        if (!enable)
+            return true;
+
+        string exePath = Environment.ProcessPath ?? System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName ?? "";
+        if (string.IsNullOrWhiteSpace(exePath)) return false;
+
+        string args = startMinimized ? "--minimized" : "";
+
+        // Lớp 1: Task Scheduler (elevated on logon)
+        string taskArgSuffix = string.IsNullOrEmpty(args) ? "" : $" {args}";
+        if (RunSchtasks($"/create /tn \"{SelfTaskName}\" /tr \"\\\"{exePath}\\\"{taskArgSuffix}\" /sc onlogon /rl highest /f"))
+            return true;
+
+        // Lớp 2: Registry HKCU\...\Run
+        if (TrySetRegistryRun(exePath, args))
+            return true;
+
+        // Lớp 3: Startup folder shortcut (.lnk)
+        if (TryCreateStartupShortcut(exePath, args))
+            return true;
+
+        return false;
+    }
+
+    private static void CleanupAllSelfAutoStartEntries()
+    {
+        RunSchtasks($"/delete /tn \"{SelfTaskName}\" /f");
+
         try
         {
             using var runKey = Registry.CurrentUser.OpenSubKey(RunSubKey, true);
@@ -203,14 +236,73 @@ public static class StartupManagerService
         }
         catch { }
 
-        if (!enable)
-            return RunSchtasks($"/delete /tn \"{SelfTaskName}\" /f");
+        try
+        {
+            string lnk = SelfStartupShortcutPath;
+            if (File.Exists(lnk)) File.Delete(lnk);
+        }
+        catch { }
+    }
 
-        string exePath = Environment.ProcessPath ?? System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName ?? "";
-        if (string.IsNullOrWhiteSpace(exePath)) return false;
+    private static bool TrySetRegistryRun(string exePath, string args)
+    {
+        try
+        {
+            using var runKey = Registry.CurrentUser.CreateSubKey(RunSubKey, true);
+            if (runKey == null) return false;
+            string cmd = string.IsNullOrEmpty(args) ? $"\"{exePath}\"" : $"\"{exePath}\" {args}";
+            runKey.SetValue(SelfRunValueName, cmd, RegistryValueKind.String);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
-        string args = startMinimized ? " --minimized" : "";
-        return RunSchtasks($"/create /tn \"{SelfTaskName}\" /tr \"\\\"{exePath}\\\"{args}\" /sc onlogon /rl highest /f");
+    private static bool TryCreateStartupShortcut(string exePath, string args)
+    {
+        try
+        {
+            string startupDir = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+            if (string.IsNullOrWhiteSpace(startupDir)) return false;
+            Directory.CreateDirectory(startupDir);
+
+            Type? shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType == null) return false;
+
+            object? shell = Activator.CreateInstance(shellType);
+            if (shell == null) return false;
+
+            try
+            {
+                object? shortcut = shellType.InvokeMember(
+                    "CreateShortcut",
+                    System.Reflection.BindingFlags.InvokeMethod,
+                    null,
+                    shell,
+                    new object[] { SelfStartupShortcutPath });
+                if (shortcut == null) return false;
+
+                Type scType = shortcut.GetType();
+                scType.InvokeMember("TargetPath", System.Reflection.BindingFlags.SetProperty, null, shortcut, new object[] { exePath });
+                scType.InvokeMember("Arguments", System.Reflection.BindingFlags.SetProperty, null, shortcut, new object[] { args });
+                scType.InvokeMember("WorkingDirectory", System.Reflection.BindingFlags.SetProperty, null, shortcut, new object[] { Path.GetDirectoryName(exePath) ?? "" });
+                scType.InvokeMember("Description", System.Reflection.BindingFlags.SetProperty, null, shortcut, new object[] { "WinClean Auto-Start" });
+                scType.InvokeMember("Save", System.Reflection.BindingFlags.InvokeMethod, null, shortcut, null);
+
+                System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shortcut);
+                return File.Exists(SelfStartupShortcutPath);
+            }
+            finally
+            {
+                System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell);
+            }
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static bool RunSchtasks(string arguments)
