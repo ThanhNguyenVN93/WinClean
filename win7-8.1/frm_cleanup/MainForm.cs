@@ -182,6 +182,16 @@ public partial class MainForm : Form
         }
     }
 
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == (Keys.Control | Keys.Shift | Keys.F))
+        {
+            SwitchTab("quicksearch");
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
     private void InitTrayIcon()
     {
         var trayMenu = new ContextMenuStrip();
@@ -193,6 +203,7 @@ public partial class MainForm : Form
         quickOpenMenu.DropDownItems.Add(_tabMeta["powerplan"].Icon + " " + _tabMeta["powerplan"].Title, null, (_, _) => { RestoreFromTray(); SwitchTab("powerplan"); });
         quickOpenMenu.DropDownItems.Add(_tabMeta["memory"].Icon + " " + _tabMeta["memory"].Title, null, (_, _) => { RestoreFromTray(); SwitchTab("memory"); });
         quickOpenMenu.DropDownItems.Add(_tabMeta["clipboardhistory"].Icon + " " + _tabMeta["clipboardhistory"].Title, null, (_, _) => { RestoreFromTray(); SwitchTab("clipboardhistory"); });
+        quickOpenMenu.DropDownItems.Add(_tabMeta["quicksearch"].Icon + " " + _tabMeta["quicksearch"].Title, null, (_, _) => { RestoreFromTray(); SwitchTab("quicksearch"); });
         trayMenu.Items.Add(quickOpenMenu);
 
         trayMenu.Items.Add(new ToolStripSeparator());
