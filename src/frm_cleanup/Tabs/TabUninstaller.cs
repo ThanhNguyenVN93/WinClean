@@ -24,12 +24,37 @@ internal static class TabUninstaller
             FillColor = Theme.CardBg,
             BorderColor = Theme.CardBorder,
         };
+        var cmbTypeFilter = new Guna2ComboBox
+        {
+            Dock = DockStyle.Right,
+            Width = 190,
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            FillColor = Theme.CardBg,
+            BorderColor = Theme.CardBorder,
+            ForeColor = Theme.TitleText,
+            Font = Theme.FontSmall,
+        };
+        cmbTypeFilter.Items.AddRange(new object[]
+        {
+            Strings.T("Tất cả loại", "All Types"),
+            "Win32 / Desktop",
+            "MSI",
+            "MSIX / Store",
+            "ClickOnce",
+            Strings.T("Game (Steam / Epic)", "Game (Steam / Epic)"),
+            "Scoop / Choco / WinGet",
+        });
+        cmbTypeFilter.SelectedIndex = 0;
+
         var btnRefresh = Button(Strings.T("🔄 Làm mới", "🔄 Refresh"));
 
         var searchBar = new Panel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(0, 0, 0, 8) };
         btnRefresh.Dock = DockStyle.Right;
+        var spacerFilter = new Panel { Dock = DockStyle.Right, Width = 10 };
         var spacerSearchBtn = new Panel { Dock = DockStyle.Right, Width = 10 };
         searchBar.Controls.Add(txtSearch);
+        searchBar.Controls.Add(spacerFilter);
+        searchBar.Controls.Add(cmbTypeFilter);
         searchBar.Controls.Add(spacerSearchBtn);
         searchBar.Controls.Add(btnRefresh);
 
@@ -75,12 +100,26 @@ internal static class TabUninstaller
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
             Font = Theme.FontSmall
         };
-        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = Strings.T("Tên ứng dụng", "Application Name"), ReadOnly = true, FillWeight = 34 });
-        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = Strings.T("Phiên bản", "Version"), ReadOnly = true, FillWeight = 14 });
-        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = Strings.T("Nhà phát hành", "Publisher"), ReadOnly = true, FillWeight = 20 });
-        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = Strings.T("Dung lượng", "Size"), ReadOnly = true, FillWeight = 12 });
-        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = Strings.T("Ngày cài", "Install Date"), ReadOnly = true, FillWeight = 20 });
+        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = Strings.T("Tên ứng dụng", "Application Name"), ReadOnly = true, FillWeight = 30 });
+        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = Strings.T("Loại", "Type"), ReadOnly = true, FillWeight = 14 });
+        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = Strings.T("Phiên bản", "Version"), ReadOnly = true, FillWeight = 12 });
+        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = Strings.T("Nhà phát hành", "Publisher"), ReadOnly = true, FillWeight = 18 });
+        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = Strings.T("Dung lượng", "Size"), ReadOnly = true, FillWeight = 11 });
+        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = Strings.T("Ngày cài", "Install Date"), ReadOnly = true, FillWeight = 15 });
         grid.DataError += (_, e) => e.ThrowException = false;
+        grid.CellFormatting += (_, e) =>
+        {
+            if (e.ColumnIndex != 1 || e.RowIndex < 0) return;
+            if (grid.Rows[e.RowIndex].Tag is not InstalledAppInfo app) return;
+            if (e.CellStyle is null) return;
+            e.CellStyle.ForeColor = app.AppType switch
+            {
+                InstalledAppType.Msix => Theme.Primary,
+                InstalledAppType.Msi => Theme.Success,
+                InstalledAppType.Win32 => Theme.MutedText,
+                _ => Theme.Warning,
+            };
+        };
         foreach (DataGridViewColumn col in grid.Columns)
             col.SortMode = DataGridViewColumnSortMode.Programmatic;
 
@@ -107,7 +146,7 @@ internal static class TabUninstaller
             grid.Rows.Clear();
             foreach (var a in list)
             {
-                int idx = grid.Rows.Add(a.Name, a.Version, a.Publisher, FormatSize(a.EstimatedSizeKb), a.InstallDate?.ToString("yyyy-MM-dd") ?? "-");
+                int idx = grid.Rows.Add(a.Name, a.TypeLabel, a.Version, a.Publisher, FormatSize(a.EstimatedSizeKb), a.InstallDate?.ToString("yyyy-MM-dd") ?? "-");
                 grid.Rows[idx].Tag = a;
             }
         }
@@ -120,10 +159,11 @@ internal static class TabUninstaller
             Func<InstalledAppInfo, object> keySelector = sortColumn switch
             {
                 0 => a => a.Name,
-                1 => a => a.Version,
-                2 => a => a.Publisher,
-                3 => a => a.EstimatedSizeKb,
-                4 => a => a.InstallDate ?? DateTime.MinValue,
+                1 => a => a.TypeLabel,
+                2 => a => a.Version,
+                3 => a => a.Publisher,
+                4 => a => a.EstimatedSizeKb,
+                5 => a => a.InstallDate ?? DateTime.MinValue,
                 _ => a => a.Name,
             };
             var ordered = sortAscending ? list.OrderBy(keySelector) : list.OrderByDescending(keySelector);
@@ -133,15 +173,34 @@ internal static class TabUninstaller
         void ApplyFilter()
         {
             string q = txtSearch.Text.Trim();
-            var filtered = string.IsNullOrWhiteSpace(q)
-                ? apps
-                : apps.Where(a => a.Name.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+            int typeIdx = cmbTypeFilter.SelectedIndex;
+            var filtered = apps.Where(a =>
+            {
+                bool matchesText = string.IsNullOrWhiteSpace(q) || a.Name.Contains(q, StringComparison.OrdinalIgnoreCase);
+                bool matchesType = typeIdx switch
+                {
+                    1 => a.AppType == InstalledAppType.Win32,
+                    2 => a.AppType == InstalledAppType.Msi,
+                    3 => a.AppType == InstalledAppType.Msix,
+                    4 => a.AppType == InstalledAppType.ClickOnce,
+                    5 => a.AppType == InstalledAppType.Game,
+                    6 => a.AppType is InstalledAppType.Scoop or InstalledAppType.Chocolatey or InstalledAppType.WinGet,
+                    _ => true,
+                };
+                return matchesText && matchesType;
+            }).ToList();
             PopulateGrid(ApplySort(filtered));
+            if (apps.Count > 0)
+            {
+                lblStatus.Text = filtered.Count == apps.Count
+                    ? Strings.T($"Tìm thấy {apps.Count} ứng dụng đã cài đặt.", $"Found {apps.Count} installed applications.")
+                    : Strings.T($"Hiển thị {filtered.Count} / {apps.Count} ứng dụng.", $"Showing {filtered.Count} / {apps.Count} applications.");
+            }
         }
 
         grid.ColumnHeaderMouseClick += (_, e) =>
         {
-            if (e.ColumnIndex < 0 || e.ColumnIndex > 4) return;
+            if (e.ColumnIndex < 0 || e.ColumnIndex > 5) return;
             sortAscending = sortColumn == e.ColumnIndex ? !sortAscending : true;
             sortColumn = e.ColumnIndex;
 
@@ -167,6 +226,7 @@ internal static class TabUninstaller
             grid.SelectedRows.Count > 0 ? grid.SelectedRows[0].Tag as InstalledAppInfo : null;
 
         txtSearch.TextChanged += (_, _) => ApplyFilter();
+        cmbTypeFilter.SelectedIndexChanged += (_, _) => ApplyFilter();
         btnRefresh.Click += (_, _) => RefreshList();
 
         void SetActionButtonsEnabled(bool enabled)
@@ -211,7 +271,7 @@ internal static class TabUninstaller
                 {
                     AppDataService.WriteLog("Uninstaller", "Launch", app.Name);
                     StartBusy(Strings.T("Đang quét rác còn sót lại...", "Scanning for leftovers..."));
-                    var leftovers = await UninstallerService.ScanLeftoversAsync(app.Name);
+                    var leftovers = await UninstallerService.ScanLeftoversAsync(app.Name, app);
                     if (root.IsDisposed) return;
                     StopBusy();
 
@@ -275,7 +335,7 @@ internal static class TabUninstaller
                 }
 
                 StartBusy(Strings.T("Đang tự động quét phần sót lại...", "Automatically scanning for leftovers..."));
-                var autoLeftovers = await UninstallerService.ScanLeftoversAsync(app.Name);
+                var autoLeftovers = await UninstallerService.ScanLeftoversAsync(app.Name, app);
                 if (root.IsDisposed) return;
                 StopBusy();
 

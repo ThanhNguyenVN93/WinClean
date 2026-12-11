@@ -7,9 +7,22 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.ServiceProcess;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace frm_cleanup.Core;
+
+public enum InstalledAppType
+{
+    Win32,
+    Msi,
+    Msix,
+    ClickOnce,
+    Game,
+    Scoop,
+    Chocolatey,
+    WinGet,
+}
 
 public sealed class InstalledAppInfo
 {
@@ -24,6 +37,10 @@ public sealed class InstalledAppInfo
     public string RegistryKeyPath { get; init; } = "";
     public RegistryHive Hive { get; init; }
     public RegistryView View { get; init; }
+    public InstalledAppType AppType { get; init; } = InstalledAppType.Win32;
+    public string TypeLabel { get; init; } = "Win32";
+    public string PackageFullName { get; init; } = "";
+    public string PackageFamilyName { get; init; } = "";
 }
 
 public sealed class LeftoverItem
@@ -41,6 +58,9 @@ public static class UninstallerService
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     private static extern bool MoveFileEx(string lpExistingFileName, string? lpNewFileName, uint dwFlags);
+
+    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHLoadIndirectString(string pszSource, StringBuilder pszOutBuf, uint cchOutBuf, IntPtr ppvReserved);
 
     private const uint MOVEFILE_DELAY_UNTIL_REBOOT = 0x4;
 
@@ -197,6 +217,7 @@ public static class UninstallerService
                 (RegistryHive.LocalMachine, RegistryView.Registry64),
                 (RegistryHive.LocalMachine, RegistryView.Registry32),
                 (RegistryHive.CurrentUser, RegistryView.Registry64),
+                (RegistryHive.CurrentUser, RegistryView.Registry32),
             };
 
             foreach (var (hive, view) in scans)
@@ -222,6 +243,10 @@ public static class UninstallerService
                             DateTime.TryParseExact(ds, "yyyyMMdd", null, System.Globalization.DateTimeStyles.None, out var dt))
                             installDate = dt;
 
+                        string uninstallStr = sub.GetValue("UninstallString") as string ?? "";
+                        string quietStr = sub.GetValue("QuietUninstallString") as string ?? "";
+                        var (appType, typeLabel) = ClassifyRegistryApp(sub, subName, uninstallStr, quietStr);
+
                         results.Add(new InstalledAppInfo
                         {
                             Name = name,
@@ -229,12 +254,14 @@ public static class UninstallerService
                             Publisher = sub.GetValue("Publisher") as string ?? "",
                             InstallDate = installDate,
                             EstimatedSizeKb = Convert.ToInt64(sub.GetValue("EstimatedSize") ?? 0L),
-                            UninstallString = sub.GetValue("UninstallString") as string ?? "",
-                            QuietUninstallString = sub.GetValue("QuietUninstallString") as string ?? "",
+                            UninstallString = uninstallStr,
+                            QuietUninstallString = quietStr,
                             InstallLocation = sub.GetValue("InstallLocation") as string ?? "",
                             RegistryKeyPath = $@"{UninstallKeyPath}\{subName}",
                             Hive = hive,
                             View = view,
+                            AppType = appType,
+                            TypeLabel = typeLabel,
                         });
                     }
                 }
@@ -244,12 +271,334 @@ public static class UninstallerService
                 }
             }
 
+            results.AddRange(ScanMsixApps());
+            results.AddRange(ScanScoopApps());
+            results.AddRange(ScanChocolateyApps());
+            results.AddRange(ScanWinGetPortableApps(results));
+
             return results
-                .GroupBy(a => (a.Name, a.Version))
+                .GroupBy(a => (a.Name, a.Version, a.AppType))
                 .Select(g => g.First())
                 .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
         });
+    }
+
+    private static (InstalledAppType Type, string Label) ClassifyRegistryApp(
+        RegistryKey sub, string subKeyName, string uninstallStr, string quietStr)
+    {
+        string cmd = !string.IsNullOrWhiteSpace(uninstallStr) ? uninstallStr : quietStr;
+
+        if ((sub.GetValue("WindowsInstaller") as int?) == 1 ||
+            cmd.Contains("msiexec", StringComparison.OrdinalIgnoreCase))
+            return (InstalledAppType.Msi, "MSI");
+
+        if (cmd.Contains("dfshim.dll", StringComparison.OrdinalIgnoreCase))
+            return (InstalledAppType.ClickOnce, "ClickOnce");
+
+        if (subKeyName.StartsWith("Steam App ", StringComparison.OrdinalIgnoreCase) ||
+            cmd.StartsWith("steam://", StringComparison.OrdinalIgnoreCase))
+            return (InstalledAppType.Game, "Steam");
+
+        if (cmd.StartsWith("com.epicgames.launcher://", StringComparison.OrdinalIgnoreCase))
+            return (InstalledAppType.Game, "Epic Games");
+
+        if (cmd.StartsWith("uplay://", StringComparison.OrdinalIgnoreCase) ||
+            cmd.StartsWith("battlenet://", StringComparison.OrdinalIgnoreCase) ||
+            cmd.StartsWith("riotclient://", StringComparison.OrdinalIgnoreCase))
+            return (InstalledAppType.Game, "Game");
+
+        if (subKeyName.EndsWith("_is1", StringComparison.OrdinalIgnoreCase) ||
+            cmd.Contains("unins000.exe", StringComparison.OrdinalIgnoreCase))
+            return (InstalledAppType.Win32, "Win32 (Inno)");
+
+        if (cmd.Contains("Update.exe", StringComparison.OrdinalIgnoreCase) &&
+            cmd.Contains("--uninstall", StringComparison.OrdinalIgnoreCase))
+            return (InstalledAppType.Win32, "Win32 (Squirrel)");
+
+        if (sub.GetValue("NSIS:Language") != null)
+            return (InstalledAppType.Win32, "Win32 (NSIS)");
+
+        if (sub.GetValue("BundleProviderKey") != null)
+            return (InstalledAppType.Win32, "Win32 (WiX)");
+
+        return (InstalledAppType.Win32, "Win32");
+    }
+
+    private static string ResolveMsixResource(string packageFullName, string packageName, string rawValue, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(rawValue)) return fallback;
+        if (!rawValue.StartsWith("ms-resource:", StringComparison.OrdinalIgnoreCase)) return rawValue;
+
+        string[] candidates = rawValue.Contains("//", StringComparison.Ordinal)
+            ? new[] { $"@{{{packageFullName}?{rawValue}}}" }
+            : new[]
+            {
+                $"@{{{packageFullName}?{rawValue}}}",
+                $"@{{{packageFullName}?ms-resource://{packageName}/Resources/{rawValue["ms-resource:".Length..].TrimStart('/')}}}",
+                $"@{{{packageFullName}?ms-resource://{packageName}/{rawValue["ms-resource:".Length..].TrimStart('/')}}}",
+            };
+
+        var sb = new StringBuilder(512);
+        foreach (var src in candidates)
+        {
+            sb.Clear();
+            if (SHLoadIndirectString(src, sb, (uint)sb.Capacity, IntPtr.Zero) == 0 && sb.Length > 0)
+                return sb.ToString();
+        }
+        return fallback;
+    }
+
+    private static string ExtractCnFromPublisher(string publisher)
+    {
+        if (string.IsNullOrWhiteSpace(publisher)) return "";
+        int idx = publisher.IndexOf("CN=", StringComparison.OrdinalIgnoreCase);
+        if (idx < 0) return publisher;
+        string rest = publisher[(idx + 3)..];
+        int comma = rest.IndexOf(',');
+        return (comma >= 0 ? rest[..comma] : rest).Trim();
+    }
+
+    private static List<InstalledAppInfo> ScanMsixApps()
+    {
+        var list = new List<InstalledAppInfo>();
+        try
+        {
+            const string script =
+                "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; " +
+                "Get-AppxPackage | Where-Object { -not $_.IsFramework -and -not $_.IsResourcePackage -and -not $_.NonRemovable } | ForEach-Object { " +
+                "$dn = ''; $pdn = ''; " +
+                "if ($_.InstallLocation) { " +
+                "$mp = Join-Path $_.InstallLocation 'AppxManifest.xml'; " +
+                "if (Test-Path -LiteralPath $mp) { try { [xml]$x = Get-Content -LiteralPath $mp -Raw -ErrorAction SilentlyContinue; $dn = [string]$x.Package.Properties.DisplayName; $pdn = [string]$x.Package.Properties.PublisherDisplayName } catch {} } " +
+                "}; " +
+                "[PSCustomObject]@{ Name = $_.Name; PackageFullName = $_.PackageFullName; PackageFamilyName = $_.PackageFamilyName; Version = [string]$_.Version; Publisher = $_.Publisher; InstallLocation = $_.InstallLocation; SignatureKind = [string]$_.SignatureKind; DisplayName = $dn; PublisherDisplayName = $pdn } " +
+                "} | ConvertTo-Json -Compress";
+
+            var psi = new ProcessStartInfo("powershell.exe", $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"{script}\"")
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                CreateNoWindow = true,
+                StandardOutputEncoding = Encoding.UTF8,
+            };
+
+            using var proc = Process.Start(psi);
+            if (proc is null) return list;
+            string json = proc.StandardOutput.ReadToEnd();
+            proc.WaitForExit(15000);
+            if (string.IsNullOrWhiteSpace(json)) return list;
+
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var el in doc.RootElement.EnumerateArray())
+                    TryAddMsixElement(el, list);
+            }
+            else if (doc.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                TryAddMsixElement(doc.RootElement, list);
+            }
+        }
+        catch
+        {
+            // PowerShell or Appx unavailable
+        }
+        return list;
+    }
+
+    private static void TryAddMsixElement(JsonElement el, List<InstalledAppInfo> list)
+    {
+        string pkgName = el.TryGetProperty("Name", out var pName) ? pName.GetString() ?? "" : "";
+        string fullName = el.TryGetProperty("PackageFullName", out var pFull) ? pFull.GetString() ?? "" : "";
+        if (string.IsNullOrWhiteSpace(fullName)) return;
+
+        string familyName = el.TryGetProperty("PackageFamilyName", out var pFam) ? pFam.GetString() ?? "" : "";
+        string version = el.TryGetProperty("Version", out var pVer) ? pVer.GetString() ?? "" : "";
+        string publisherRaw = el.TryGetProperty("Publisher", out var pPub) ? pPub.GetString() ?? "" : "";
+        string installLoc = el.TryGetProperty("InstallLocation", out var pLoc) ? pLoc.GetString() ?? "" : "";
+        string sigKind = el.TryGetProperty("SignatureKind", out var pSig) ? pSig.GetString() ?? "" : "";
+        string rawDisplay = el.TryGetProperty("DisplayName", out var pDisp) ? pDisp.GetString() ?? "" : "";
+        string rawPubDisp = el.TryGetProperty("PublisherDisplayName", out var pPubDisp) ? pPubDisp.GetString() ?? "" : "";
+
+        string displayName = ResolveMsixResource(fullName, pkgName, rawDisplay, pkgName);
+        string publisher = ResolveMsixResource(fullName, pkgName, rawPubDisp, ExtractCnFromPublisher(publisherRaw));
+        string typeLabel = sigKind switch
+        {
+            "Store" => "MSIX (Store)",
+            "Developer" => "MSIX (Sideload)",
+            _ => "MSIX",
+        };
+
+        DateTime? installDate = null;
+        if (!string.IsNullOrWhiteSpace(installLoc) && Directory.Exists(installLoc))
+        {
+            try { installDate = Directory.GetCreationTime(installLoc); } catch { }
+        }
+
+        list.Add(new InstalledAppInfo
+        {
+            Name = displayName,
+            Version = version,
+            Publisher = publisher,
+            InstallDate = installDate,
+            InstallLocation = installLoc,
+            UninstallString = $"Remove-AppxPackage -Package \"{fullName}\"",
+            AppType = InstalledAppType.Msix,
+            TypeLabel = typeLabel,
+            PackageFullName = fullName,
+            PackageFamilyName = familyName,
+        });
+    }
+
+    private static List<InstalledAppInfo> ScanScoopApps()
+    {
+        var list = new List<InstalledAppInfo>();
+        string scoopRoot = Environment.GetEnvironmentVariable("SCOOP")
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "scoop");
+        string appsDir = Path.Combine(scoopRoot, "apps");
+        if (!Directory.Exists(appsDir)) return list;
+
+        try
+        {
+            foreach (var dir in Directory.EnumerateDirectories(appsDir))
+            {
+                string appName = Path.GetFileName(dir);
+                if (string.Equals(appName, "scoop", StringComparison.OrdinalIgnoreCase)) continue;
+
+                string manifest = Path.Combine(dir, "current", "manifest.json");
+                string version = "";
+                string publisher = "Scoop";
+                if (File.Exists(manifest))
+                {
+                    try
+                    {
+                        using var doc = JsonDocument.Parse(File.ReadAllText(manifest));
+                        if (doc.RootElement.TryGetProperty("version", out var v))
+                            version = v.GetString() ?? "";
+                        if (doc.RootElement.TryGetProperty("homepage", out var h))
+                        {
+                            if (Uri.TryCreate(h.GetString(), UriKind.Absolute, out var uri))
+                                publisher = uri.Host;
+                        }
+                    }
+                    catch { }
+                }
+
+                DateTime? installDate = null;
+                try { installDate = Directory.GetCreationTime(dir); } catch { }
+
+                list.Add(new InstalledAppInfo
+                {
+                    Name = appName,
+                    Version = version,
+                    Publisher = publisher,
+                    InstallDate = installDate,
+                    InstallLocation = dir,
+                    UninstallString = $"scoop uninstall {appName}",
+                    AppType = InstalledAppType.Scoop,
+                    TypeLabel = "Scoop",
+                });
+            }
+        }
+        catch { }
+        return list;
+    }
+
+    private static List<InstalledAppInfo> ScanChocolateyApps()
+    {
+        var list = new List<InstalledAppInfo>();
+        string chocoRoot = Environment.GetEnvironmentVariable("ChocolateyInstall")
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "chocolatey");
+        string libDir = Path.Combine(chocoRoot, "lib");
+        if (!Directory.Exists(libDir)) return list;
+
+        try
+        {
+            foreach (var dir in Directory.EnumerateDirectories(libDir))
+            {
+                string pkgName = Path.GetFileName(dir);
+                string title = pkgName;
+                string version = "";
+                string publisher = "Chocolatey";
+
+                var nuspec = Directory.EnumerateFiles(dir, "*.nuspec").FirstOrDefault();
+                if (nuspec != null)
+                {
+                    try
+                    {
+                        var xdoc = System.Xml.Linq.XDocument.Load(nuspec);
+                        var meta = xdoc.Root?.Elements().FirstOrDefault(e => e.Name.LocalName == "metadata");
+                        if (meta != null)
+                        {
+                            string? t = meta.Elements().FirstOrDefault(e => e.Name.LocalName == "title")?.Value;
+                            string? v = meta.Elements().FirstOrDefault(e => e.Name.LocalName == "version")?.Value;
+                            string? a = meta.Elements().FirstOrDefault(e => e.Name.LocalName == "authors")?.Value;
+                            if (!string.IsNullOrWhiteSpace(t)) title = t;
+                            if (!string.IsNullOrWhiteSpace(v)) version = v;
+                            if (!string.IsNullOrWhiteSpace(a)) publisher = a;
+                        }
+                    }
+                    catch { }
+                }
+
+                DateTime? installDate = null;
+                try { installDate = Directory.GetCreationTime(dir); } catch { }
+
+                list.Add(new InstalledAppInfo
+                {
+                    Name = title,
+                    Version = version,
+                    Publisher = publisher,
+                    InstallDate = installDate,
+                    InstallLocation = dir,
+                    UninstallString = $"choco uninstall {pkgName} -y",
+                    AppType = InstalledAppType.Chocolatey,
+                    TypeLabel = "Chocolatey",
+                });
+            }
+        }
+        catch { }
+        return list;
+    }
+
+    private static List<InstalledAppInfo> ScanWinGetPortableApps(List<InstalledAppInfo> existing)
+    {
+        var list = new List<InstalledAppInfo>();
+        string pkgRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WinGet", "Packages");
+        if (!Directory.Exists(pkgRoot)) return list;
+
+        try
+        {
+            foreach (var dir in Directory.EnumerateDirectories(pkgRoot))
+            {
+                if (existing.Any(a => !string.IsNullOrWhiteSpace(a.InstallLocation) &&
+                    string.Equals(a.InstallLocation.TrimEnd('\\'), dir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)))
+                    continue;
+
+                string folderName = Path.GetFileName(dir);
+                int srcIdx = folderName.IndexOf("_Microsoft.Winget.Source_", StringComparison.OrdinalIgnoreCase);
+                string pkgId = srcIdx > 0 ? folderName[..srcIdx] : folderName;
+                string displayName = pkgId.Contains('.') ? pkgId[(pkgId.IndexOf('.') + 1)..] : pkgId;
+                string publisher = pkgId.Contains('.') ? pkgId[..pkgId.IndexOf('.')] : "WinGet";
+
+                DateTime? installDate = null;
+                try { installDate = Directory.GetCreationTime(dir); } catch { }
+
+                list.Add(new InstalledAppInfo
+                {
+                    Name = displayName,
+                    Publisher = publisher,
+                    InstallDate = installDate,
+                    InstallLocation = dir,
+                    UninstallString = $"winget uninstall --id \"{pkgId}\" --exact",
+                    AppType = InstalledAppType.WinGet,
+                    TypeLabel = "WinGet",
+                });
+            }
+        }
+        catch { }
+        return list;
     }
 
     public static bool LaunchUninstaller(InstalledAppInfo app)
@@ -271,10 +620,32 @@ public static class UninstallerService
 
     public static async Task<bool> LaunchUninstallerAndWaitAsync(InstalledAppInfo app)
     {
+        if (app.AppType == InstalledAppType.Msix && !string.IsNullOrWhiteSpace(app.PackageFullName))
+        {
+            await Task.Run(() => TerminateAppProcessesAndServices(app));
+            return await RunPowerShellUninstallAsync(app.PackageFullName, allUsers: false);
+        }
+
         string cmd = !string.IsNullOrWhiteSpace(app.UninstallString) ? app.UninstallString : app.QuietUninstallString;
         if (string.IsNullOrWhiteSpace(cmd)) return false;
 
         await Task.Run(() => TerminateAppProcessesAndServices(app));
+
+        // Protocol URIs (e.g. steam://uninstall/730, com.epicgames.launcher://...) require ShellExecute
+        if (Uri.TryCreate(cmd.Trim(), UriKind.Absolute, out var uri) &&
+            !string.Equals(uri.Scheme, "file", StringComparison.OrdinalIgnoreCase) &&
+            cmd.Contains("://", StringComparison.Ordinal))
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(cmd.Trim()) { UseShellExecute = true });
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
 
         try
         {
@@ -294,19 +665,64 @@ public static class UninstallerService
         }
     }
 
+    private static async Task<bool> RunPowerShellUninstallAsync(string packageFullName, bool allUsers)
+    {
+        try
+        {
+            string escaped = packageFullName.Replace("'", "''");
+            string flag = allUsers ? " -AllUsers" : "";
+            var psi = new ProcessStartInfo(
+                "powershell.exe",
+                $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"Remove-AppxPackage{flag} -Package '{escaped}'\"")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            using var proc = Process.Start(psi);
+            if (proc is null) return false;
+            await proc.WaitForExitAsync();
+            return proc.ExitCode == 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public static bool ForceRemove(InstalledAppInfo app, bool deleteInstallFolder)
     {
         TerminateAppProcessesAndServices(app);
 
-        bool ok = true;
-        try
+        if (app.AppType == InstalledAppType.Msix && !string.IsNullOrWhiteSpace(app.PackageFullName))
         {
-            using var baseKey = RegistryKey.OpenBaseKey(app.Hive, app.View);
-            baseKey.DeleteSubKeyTree(app.RegistryKeyPath, throwOnMissingSubKey: false);
+            bool removed = RunPowerShellUninstallAsync(app.PackageFullName, allUsers: false).GetAwaiter().GetResult();
+            if (!removed)
+                removed = RunPowerShellUninstallAsync(app.PackageFullName, allUsers: true).GetAwaiter().GetResult();
+
+            if (deleteInstallFolder && !string.IsNullOrWhiteSpace(app.PackageFamilyName))
+            {
+                string pkgData = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Packages",
+                    app.PackageFamilyName);
+                if (Directory.Exists(pkgData))
+                    TryForceDeleteDirectory(pkgData);
+            }
+            return removed;
         }
-        catch
+
+        bool ok = true;
+        if (!string.IsNullOrWhiteSpace(app.RegistryKeyPath))
         {
-            ok = false;
+            try
+            {
+                using var baseKey = RegistryKey.OpenBaseKey(app.Hive, app.View);
+                baseKey.DeleteSubKeyTree(app.RegistryKeyPath, throwOnMissingSubKey: false);
+            }
+            catch
+            {
+                ok = false;
+            }
         }
 
         if (deleteInstallFolder && !string.IsNullOrWhiteSpace(app.InstallLocation) && Directory.Exists(app.InstallLocation))
@@ -555,13 +971,23 @@ public static class UninstallerService
         return false;
     }
 
-    public static Task<List<LeftoverItem>> ScanLeftoversAsync(string appName)
+    public static Task<List<LeftoverItem>> ScanLeftoversAsync(string appName, InstalledAppInfo? app = null)
     {
         return Task.Run(() =>
         {
             var items = new List<LeftoverItem>();
             if (string.IsNullOrWhiteSpace(appName) || appName.Length < 3) return items;
             string baseName = StripVersionSuffix(appName);
+
+            if (app?.AppType == InstalledAppType.Msix && !string.IsNullOrWhiteSpace(app.PackageFamilyName))
+            {
+                string pkgData = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Packages",
+                    app.PackageFamilyName);
+                if (Directory.Exists(pkgData))
+                    items.Add(new LeftoverItem { Path = pkgData });
+            }
 
             // Leftover folders in common install/data roots (machine-wide)
             var roots = new List<string>
