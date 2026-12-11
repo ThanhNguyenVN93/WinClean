@@ -539,8 +539,8 @@ public partial class MainForm : Form
         var pnlBottom = new Panel
         {
             Dock = DockStyle.Bottom,
-            Height = 50,
-            Padding = new Padding(16, 8, 16, 10)
+            Height = 56,
+            Padding = new Padding(16, 10, 16, 12)
         };
 
         var lnkGitHub = new LinkLabel
@@ -549,7 +549,7 @@ public partial class MainForm : Form
             AutoSize = true,
             LinkColor = Theme.AccentBlue,
             ActiveLinkColor = Color.White,
-            Location = new Point(16, 14),
+            Location = new Point(16, 19),
             Visible = !string.IsNullOrWhiteSpace(release.HtmlUrl)
         };
         lnkGitHub.LinkClicked += (_, _) =>
@@ -564,32 +564,25 @@ public partial class MainForm : Form
         var pnlButtons = new FlowLayoutPanel
         {
             Dock = DockStyle.Right,
-            Width = 250,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
             FlowDirection = FlowDirection.RightToLeft,
             Margin = new Padding(0),
             Padding = new Padding(0)
         };
 
-        var btnLater = new Button
-        {
-            Text = Strings.T("Để sau", "Later"),
-            DialogResult = DialogResult.Cancel,
-            Width = 96,
-            Height = 32,
-            FlatStyle = FlatStyle.Flat,
-            BackColor = Theme.CardBg,
-            ForeColor = Theme.TitleText
-        };
-        var btnUpdate = new Button
-        {
-            Text = Strings.T("Cập nhật ngay", "Update Now"),
-            DialogResult = DialogResult.OK,
-            Width = 132,
-            Height = 32,
-            FlatStyle = FlatStyle.Flat,
-            BackColor = Theme.AccentBlue,
-            ForeColor = Color.White
-        };
+        var btnLater = UiHelpers.Button(Strings.T("Để sau", "Later"));
+        btnLater.DialogResult = DialogResult.Cancel;
+        btnLater.Width = 136;
+        btnLater.Height = 34;
+        btnLater.Margin = new Padding(8, 0, 0, 0);
+
+        var btnUpdate = UiHelpers.Button(Strings.T("Cập nhật ngay", "Update Now"), ButtonKind.Primary);
+        btnUpdate.DialogResult = DialogResult.OK;
+        btnUpdate.Width = 136;
+        btnUpdate.Height = 34;
+        btnUpdate.Margin = new Padding(0);
 
         pnlButtons.Controls.Add(btnLater);
         pnlButtons.Controls.Add(btnUpdate);

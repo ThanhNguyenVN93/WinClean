@@ -75,25 +75,7 @@ internal static class Program
             }
         }
 
-        try
-        {
-            string? exe = Environment.ProcessPath;
-            if (!string.IsNullOrEmpty(exe))
-            {
-                string? dir = System.IO.Path.GetDirectoryName(exe);
-                string exeName = System.IO.Path.GetFileName(exe);
-                if (!string.IsNullOrEmpty(dir) && !string.IsNullOrEmpty(exeName))
-                {
-                    foreach (var oldFile in System.IO.Directory.GetFiles(dir, exeName + ".*.old"))
-                    {
-                        try { System.IO.File.Delete(oldFile); } catch { }
-                    }
-                }
-                string oldExe = exe + ".old";
-                if (System.IO.File.Exists(oldExe)) System.IO.File.Delete(oldExe);
-            }
-        }
-        catch { /* old process may still be exiting */ }
+        CleanupOldUpdateFilesWithRetry();
 
         _singleInstanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out bool createdNew);
         if (!createdNew)
@@ -194,6 +176,54 @@ internal static class Program
         finally
         {
             System.Threading.Interlocked.Exchange(ref _showingExceptionDialog, 0);
+        }
+    }
+
+    private static void CleanupOldUpdateFilesWithRetry()
+    {
+        if (TryDeleteOldUpdateFiles()) return;
+
+        // Tiến trình cũ vừa gọi tự cập nhật có thể vẫn đang đóng file handle trong vài trăm ms.
+        _ = System.Threading.Tasks.Task.Run(async () =>
+        {
+            for (int attempt = 0; attempt < 20; attempt++)
+            {
+                await System.Threading.Tasks.Task.Delay(500);
+                if (TryDeleteOldUpdateFiles()) break;
+            }
+        });
+    }
+
+    private static bool TryDeleteOldUpdateFiles()
+    {
+        try
+        {
+            string? exe = Environment.ProcessPath;
+            if (string.IsNullOrEmpty(exe)) return true;
+
+            bool allDeleted = true;
+            string? dir = System.IO.Path.GetDirectoryName(exe);
+            string exeName = System.IO.Path.GetFileName(exe);
+            if (!string.IsNullOrEmpty(dir) && !string.IsNullOrEmpty(exeName))
+            {
+                foreach (var oldFile in System.IO.Directory.GetFiles(dir, exeName + ".*.old"))
+                {
+                    try { System.IO.File.Delete(oldFile); }
+                    catch { allDeleted = false; }
+                }
+            }
+
+            string oldExe = exe + ".old";
+            if (System.IO.File.Exists(oldExe))
+            {
+                try { System.IO.File.Delete(oldExe); }
+                catch { allDeleted = false; }
+            }
+            return allDeleted;
+        }
+        catch
+        {
+            return true;
         }
     }
 }
