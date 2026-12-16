@@ -61,7 +61,7 @@ internal static class Program
         {
             "--scan-folder", "--analyze-folder", "--empty-folders", "--large-files",
             "--shred-file", "--encrypt-file", "--unlock-file", "--split-file",
-            "--compress", "--extract",
+            "--compress", "--extract", "--extract-smart",
             "--check-disk", "--defrag-drive", "--undelete-drive"
         };
         foreach (var act in supportedActions)

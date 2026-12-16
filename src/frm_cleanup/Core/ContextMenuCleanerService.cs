@@ -311,6 +311,7 @@ public static class ContextMenuCleanerService
                             ("04_split", Strings.T("Chia nhỏ / Ghép file", "Split / Merge File"), "--split-file"),
                             ("05_compress", Strings.T("Nén bằng WinClean (7-Zip)", "Compress with WinClean (7-Zip)"), "--compress"),
                             ("06_extract", Strings.T("Giải nén bằng WinClean (7-Zip)", "Extract with WinClean (7-Zip)"), "--extract"),
+                            ("07_extract_smart", Strings.T("Giải nén thông minh (7-Zip)", "Smart Extract (7-Zip)"), "--extract-smart"),
                         },
                         @"Software\Classes\Drive\shell" => new[]
                         {

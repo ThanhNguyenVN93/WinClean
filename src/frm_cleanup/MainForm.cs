@@ -361,6 +361,11 @@ public partial class MainForm : Form
                 if (!string.IsNullOrWhiteSpace(target))
                     Tabs.TabArchive.RequestAction?.Invoke(target, true);
                 break;
+            case "--extract-smart":
+                SwitchTab("archive");
+                if (!string.IsNullOrWhiteSpace(target))
+                    Tabs.TabArchive.RequestSmartExtract?.Invoke(target);
+                break;
             case "--check-disk":
                 SwitchTab("checkdisk");
                 if (!string.IsNullOrWhiteSpace(target))
