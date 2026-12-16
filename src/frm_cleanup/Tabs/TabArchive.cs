@@ -117,7 +117,7 @@ public sealed class TabArchive : Panel
         Dock = DockStyle.Fill;
         BackColor = Theme.MainBg;
         Font = Theme.FontBase;
-        Padding = new Padding(14, 10, 14, 10);
+        Padding = new Padding(10, 6, 10, 6);
 
         // Sub-tabs bar (Dock=Top)
         var headerPanel = new FlowLayoutPanel
@@ -125,7 +125,7 @@ public sealed class TabArchive : Panel
             Dock = DockStyle.Top,
             AutoSize = true,
             WrapContents = true,
-            Padding = new Padding(0, 0, 0, 8)
+            Padding = new Padding(0, 0, 0, 5)
         };
 
         _btnTabBrowse = MakeSubTabBtn(Strings.T("📂 Giải nén & Test", "📂 Browse & Extract"), true);
@@ -150,10 +150,10 @@ public sealed class TabArchive : Panel
         var topBar = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
-            Height = 46,
+            Height = 38,
             ColumnCount = 5,
             BackColor = Theme.CardBg,
-            Padding = new Padding(8, 7, 8, 7)
+            Padding = new Padding(6, 4, 6, 4)
         };
         topBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         topBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -195,10 +195,10 @@ public sealed class TabArchive : Panel
         var navBar = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
-            Height = 36,
+            Height = 32,
             ColumnCount = 2,
             BackColor = Theme.MainBg,
-            Padding = new Padding(0, 4, 0, 4)
+            Padding = new Padding(0, 3, 0, 3)
         };
         navBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         navBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 220));
@@ -225,23 +225,23 @@ public sealed class TabArchive : Panel
             AutoSize = true,
             WrapContents = true,
             BackColor = Theme.CardBg,
-            Padding = new Padding(6, 4, 6, 4)
+            Padding = new Padding(4, 2, 4, 2)
         };
-        var btnTbView = MakeActionBtn(Strings.T("👁 Xem (F3)", "👁 View (F3)"));
+        var btnTbView = MakeCompactBtn(Strings.T("👁 Xem (F3)", "👁 View (F3)"));
         btnTbView.Click += async (_, _) => await QuickViewSelectedAsync();
-        var btnTbEdit = MakeActionBtn(Strings.T("✎ Sửa (F4)", "✎ Edit (F4)"));
+        var btnTbEdit = MakeCompactBtn(Strings.T("✎ Sửa (F4)", "✎ Edit (F4)"));
         btnTbEdit.Click += async (_, _) => await EditSelectedAndWatchAsync();
-        var btnTbExtSel = MakeActionBtn(Strings.T("📤 Giải nén chọn", "📤 Extract Sel."));
+        var btnTbExtSel = MakeCompactBtn(Strings.T("📤 Giải nén chọn", "📤 Extract Sel."));
         btnTbExtSel.Click += async (_, _) => await ExtractSelectedToPromptAsync();
-        var btnTbMkdir = MakeActionBtn(Strings.T("📁 Thư mục (F7)", "📁 New Dir (F7)"));
+        var btnTbMkdir = MakeCompactBtn(Strings.T("📁 Thư mục (F7)", "📁 New Dir (F7)"));
         btnTbMkdir.Click += async (_, _) => await CreateNewFolderAsync();
-        var btnTbRename = MakeActionBtn(Strings.T("✏ Đổi tên (F2)", "✏ Rename (F2)"));
+        var btnTbRename = MakeCompactBtn(Strings.T("✏ Đổi tên (F2)", "✏ Rename (F2)"));
         btnTbRename.Click += async (_, _) => await RenameSelectedAsync();
-        var btnTbDelete = MakeActionBtn(Strings.T("🗑 Xóa (Del)", "🗑 Delete (Del)"));
+        var btnTbDelete = MakeCompactBtn(Strings.T("🗑 Xóa (Del)", "🗑 Delete (Del)"));
         btnTbDelete.Click += async (_, _) => await DeleteSelectedAsync();
-        var btnTbScan = MakeActionBtn(Strings.T("🛡 Quét Virus", "🛡 Defender Scan"));
+        var btnTbScan = MakeCompactBtn(Strings.T("🛡 Quét Virus", "🛡 Defender Scan"));
         btnTbScan.Click += async (_, _) => await ScanSelectedWithDefenderAsync();
-        var btnTbProps = MakeActionBtn(Strings.T("ℹ Thuộc tính", "ℹ Properties"));
+        var btnTbProps = MakeCompactBtn(Strings.T("ℹ Thuộc tính", "ℹ Properties"));
         btnTbProps.Click += (_, _) => ShowSelectedProperties();
         fileBar.Controls.AddRange(new Control[] { btnTbView, btnTbEdit, btnTbExtSel, btnTbMkdir, btnTbRename, btnTbDelete, btnTbScan, btnTbProps });
 
@@ -293,8 +293,8 @@ public sealed class TabArchive : Panel
             c.CheckedChanged += (_, _) => SavePrefs();
             optsFlow.Controls.Add(c);
         }
-        extractCard.Controls.Add(optsFlow, 1, 1);
-        extractCard.SetColumnSpan(optsFlow, 2);
+        extractCard.Controls.Add(optsFlow, 0, 1);
+        extractCard.SetColumnSpan(optsFlow, 3);
 
         var actionFlow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(0, 4, 0, 0) };
         _btnExtractSmart = MakePrimaryBtn(Strings.T("⚡ Thông minh", "⚡ Smart Extract"));
@@ -322,7 +322,7 @@ public sealed class TabArchive : Panel
 
         _txtLogExtract = MakeLogBox();
         _txtLogExtract.Dock = DockStyle.Bottom;
-        _txtLogExtract.Height = 82;
+        _txtLogExtract.Height = 56;
 
         // Dock order for _pnlBrowse: Fill first, then Bottom (inner to outer), then Top (inner to outer)
         _pnlBrowse.Controls.Add(_dgvBrowser);
@@ -1873,6 +1873,26 @@ public sealed class TabArchive : Panel
             ForeColor = Theme.BtnText,
             Padding = new Padding(8, 4, 8, 4),
             Margin = new Padding(0, 2, 6, 2),
+            Cursor = Cursors.Hand,
+            UseMnemonic = false
+        };
+        b.FlatAppearance.BorderColor = Theme.BtnBorder;
+        b.FlatAppearance.BorderSize = 1;
+        return b;
+    }
+
+    private static Button MakeCompactBtn(string text)
+    {
+        var b = new Button
+        {
+            Text = text,
+            Font = Theme.FontSmall,
+            AutoSize = true,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Theme.BtnBg,
+            ForeColor = Theme.BtnText,
+            Padding = new Padding(5, 2, 5, 2),
+            Margin = new Padding(0, 1, 4, 1),
             Cursor = Cursors.Hand,
             UseMnemonic = false
         };
