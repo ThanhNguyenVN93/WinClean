@@ -219,8 +219,15 @@ internal static class TabContextMenu
                 }
             }
 
+            bool restarted = ok > 0 && ContextMenuCleanerService.RestartExplorer($"deleted {ok} entries");
+            string restartNote = ok > 0
+                ? (restarted
+                    ? Strings.T(" Đã tự động khởi động lại Explorer.", " Explorer has been restarted automatically.")
+                    : Strings.T(" Không thể tự khởi động lại Explorer, hãy thử restart thủ công.", " Could not restart Explorer automatically; please restart it manually."))
+                : "";
+
             MessageBox.Show(
-                Strings.T($"Đã xóa {ok} mục. Thất bại: {fail}.", $"Deleted {ok} entries. Failed: {fail}."),
+                Strings.T($"Đã xóa {ok} mục. Thất bại: {fail}.", $"Deleted {ok} entries. Failed: {fail}.") + restartNote,
                 "Context Menu Cleaner",
                 MessageBoxButtons.OK,
                 fail > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
@@ -263,8 +270,15 @@ internal static class TabContextMenu
             if (string.IsNullOrWhiteSpace(groupName)) return;
 
             var (grouped, failed) = ContextMenuCleanerService.GroupIntoSubmenu(toGroup, groupName);
+            bool restarted = grouped > 0 && ContextMenuCleanerService.RestartExplorer($"grouped {grouped} entries");
+            string restartNote = grouped > 0
+                ? (restarted
+                    ? Strings.T(" Đã tự động khởi động lại Explorer.", " Explorer has been restarted automatically.")
+                    : Strings.T(" Không thể tự khởi động lại Explorer, hãy thử restart thủ công.", " Could not restart Explorer automatically; please restart it manually."))
+                : "";
+
             MessageBox.Show(
-                Strings.T($"Đã gộp {grouped} mục vào menu con \"{groupName}\". Thất bại: {failed}.", $"Grouped {grouped} entries into \"{groupName}\". Failed: {failed}."),
+                Strings.T($"Đã gộp {grouped} mục vào menu con \"{groupName}\". Thất bại: {failed}.", $"Grouped {grouped} entries into \"{groupName}\". Failed: {failed}.") + restartNote,
                 "Context Menu Cleaner",
                 MessageBoxButtons.OK,
                 failed > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);

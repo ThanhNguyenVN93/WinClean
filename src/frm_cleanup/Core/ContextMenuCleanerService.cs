@@ -399,9 +399,46 @@ public static class ContextMenuCleanerService
 
             return backupPath;
         }
-        catch
+        catch (Exception ex)
         {
-            return backupPath;
+            AppDataService.WriteLog("ContextMenu", "DeleteFailed", $"{entry.Name} ({entry.RegPath}): {ex.Message}", LogLevel.Warning);
+            return null;
+        }
+    }
+
+    /// <summary>Khởi động lại Windows Explorer để làm mới cache menu chuột phải và ghi log.</summary>
+    public static bool RestartExplorer(string reason)
+    {
+        try
+        {
+            var explorers = Process.GetProcessesByName("explorer");
+            foreach (var proc in explorers)
+            {
+                try
+                {
+                    proc.Kill(entireProcessTree: true);
+                    proc.WaitForExit(3000);
+                }
+                catch { }
+                finally
+                {
+                    proc.Dispose();
+                }
+            }
+
+            System.Threading.Thread.Sleep(500);
+            if (Process.GetProcessesByName("explorer").Length == 0)
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true });
+            }
+
+            AppDataService.WriteLog("ContextMenu", "RestartExplorer", $"Explorer restarted ({reason})");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            AppDataService.WriteLog("ContextMenu", "RestartExplorer", $"Failed ({reason}): {ex.Message}", LogLevel.Warning);
+            return false;
         }
     }
 
