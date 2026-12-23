@@ -88,6 +88,23 @@ jobs:
           path: src/frm_cleanup/publish-x86/WinClean.exe
           if-no-files-found: error
 
+      - name: Build Inno Setup installer (win-x64)
+        if: github.event_name != 'pull_request'
+        working-directory: ${{ github.workspace }}
+        shell: pwsh
+        run: |
+          $iscc = @(
+            (Get-Command "iscc.exe" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -ErrorAction SilentlyContinue),
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+          }
+          $ver = "${{ steps.version.outputs.version }}"
+          & .\installer\build-installer.ps1 -Arch x64 -Version $ver -SkipPublish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Zip and SHA256 for release
         if: github.event_name != 'pull_request'
         shell: pwsh
@@ -95,15 +112,17 @@ jobs:
           $tag = "${{ steps.version.outputs.tag }}"
           $zip64 = "WinClean-$tag-win-x64.zip"
           $zip86 = "WinClean-$tag-win-x86.zip"
+          $setupExe = "WinClean-Setup-$tag-win-x64.exe"
+          $setupPath = "../../installer/output/$setupExe"
           Compress-Archive -Path publish-x64/WinClean.exe -DestinationPath $zip64 -Force
           Compress-Archive -Path publish-x86/WinClean.exe -DestinationPath $zip86 -Force
           $hash64 = (Get-FileHash $zip64 -Algorithm SHA256).Hash.ToLowerInvariant()
           $hash86 = (Get-FileHash $zip86 -Algorithm SHA256).Hash.ToLowerInvariant()
-          $hashExe64 = (Get-FileHash publish-x64/WinClean.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $hashSetup64 = (Get-FileHash $setupPath -Algorithm SHA256).Hash.ToLowerInvariant()
           [System.IO.File]::WriteAllLines((Join-Path $PWD "SHA256SUMS.txt"), @(
             "$hash64  $zip64",
             "$hash86  $zip86",
-            "$hashExe64  WinClean.exe"
+            "$hashSetup64  $setupExe"
           ), [System.Text.Encoding]::ASCII)
 
           $prevTag = git tag --list "v*.0.*" --sort=-v:refname | Select-Object -First 1
@@ -133,7 +152,7 @@ jobs:
           files: |
             src/frm_cleanup/WinClean-${{ steps.version.outputs.tag }}-win-x64.zip
             src/frm_cleanup/WinClean-${{ steps.version.outputs.tag }}-win-x86.zip
-            src/frm_cleanup/publish-x64/WinClean.exe
+            installer/output/WinClean-Setup-${{ steps.version.outputs.tag }}-win-x64.exe
             src/frm_cleanup/SHA256SUMS.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

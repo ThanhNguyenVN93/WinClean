@@ -8,6 +8,7 @@ obj/
 ## Build output / publish artifacts
 publish/
 publish-*/
+installer/output/
 *.pdb
 *.zip
 SHA256SUMS.txt
